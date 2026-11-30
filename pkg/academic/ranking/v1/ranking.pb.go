@@ -1449,8 +1449,10 @@ type GetRankingOptionsResponse struct {
 	Versions                *RankingVersions       `protobuf:"bytes,6,opt,name=versions,proto3" json:"versions,omitempty"`
 	VisibilityNotice        string                 `protobuf:"bytes,7,opt,name=visibility_notice,json=visibilityNotice,proto3" json:"visibility_notice,omitempty"`
 	AvailableAttemptPresets []string               `protobuf:"bytes,8,rep,name=available_attempt_presets,json=availableAttemptPresets,proto3" json:"available_attempt_presets,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// visible_courses_version 标识当前可操作的课程与类型范围，仅成绩变化时保持不变。
+	VisibleCoursesVersion string `protobuf:"bytes,9,opt,name=visible_courses_version,json=visibleCoursesVersion,proto3" json:"visible_courses_version,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *GetRankingOptionsResponse) Reset() {
@@ -1537,6 +1539,13 @@ func (x *GetRankingOptionsResponse) GetAvailableAttemptPresets() []string {
 		return x.AvailableAttemptPresets
 	}
 	return nil
+}
+
+func (x *GetRankingOptionsResponse) GetVisibleCoursesVersion() string {
+	if x != nil {
+		return x.VisibleCoursesVersion
+	}
+	return ""
 }
 
 type ListRankingCoursesRequest struct {
@@ -1684,14 +1693,17 @@ func (x *ListRankingCoursesResponse) GetVersions() *RankingVersions {
 }
 
 type PrepareRankingRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Subject       *RankingSubject        `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
-	Policy        *RankingPolicy         `protobuf:"bytes,2,opt,name=policy,proto3" json:"policy,omitempty"`
-	Scope         *RankingScope          `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
-	Rules         *RankingRuleSet        `protobuf:"bytes,4,opt,name=rules,proto3" json:"rules,omitempty"`
-	RequestHash   string                 `protobuf:"bytes,5,opt,name=request_hash,json=requestHash,proto3" json:"request_hash,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Subject     *RankingSubject        `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
+	Policy      *RankingPolicy         `protobuf:"bytes,2,opt,name=policy,proto3" json:"policy,omitempty"`
+	Scope       *RankingScope          `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
+	Rules       *RankingRuleSet        `protobuf:"bytes,4,opt,name=rules,proto3" json:"rules,omitempty"`
+	RequestHash string                 `protobuf:"bytes,5,opt,name=request_hash,json=requestHash,proto3" json:"request_hash,omitempty"`
+	// confirmed_courses_version 为空时兼容旧调用方，非空且范围变化时返回
+	// FailedPrecondition / ranking_courses_changed，要求用户重新确认课程范围。
+	ConfirmedCoursesVersion string `protobuf:"bytes,6,opt,name=confirmed_courses_version,json=confirmedCoursesVersion,proto3" json:"confirmed_courses_version,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *PrepareRankingRequest) Reset() {
@@ -1759,13 +1771,22 @@ func (x *PrepareRankingRequest) GetRequestHash() string {
 	return ""
 }
 
+func (x *PrepareRankingRequest) GetConfirmedCoursesVersion() string {
+	if x != nil {
+		return x.ConfirmedCoursesVersion
+	}
+	return ""
+}
+
 type PrepareRankingResponse struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	ViewVersion string                 `protobuf:"bytes,1,opt,name=view_version,json=viewVersion,proto3" json:"view_version,omitempty"`
-	// reused_result 仅限同一请求人和有效版本，未命中时为空。
-	ReusedResult  *ComputeRankingResponse `protobuf:"bytes,2,opt,name=reused_result,json=reusedResult,proto3" json:"reused_result,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// reused_result 保留为历史响应字段，新服务始终不填充。
+	ReusedResult *ComputeRankingResponse `protobuf:"bytes,2,opt,name=reused_result,json=reusedResult,proto3" json:"reused_result,omitempty"`
+	// visible_courses_version 返回服务端核验后的范围版本，供调用方确认已支持范围校验。
+	VisibleCoursesVersion string `protobuf:"bytes,3,opt,name=visible_courses_version,json=visibleCoursesVersion,proto3" json:"visible_courses_version,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *PrepareRankingResponse) Reset() {
@@ -1812,17 +1833,30 @@ func (x *PrepareRankingResponse) GetReusedResult() *ComputeRankingResponse {
 	return nil
 }
 
+func (x *PrepareRankingResponse) GetVisibleCoursesVersion() string {
+	if x != nil {
+		return x.VisibleCoursesVersion
+	}
+	return ""
+}
+
 type ComputeRankingRequest struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	Subject             *RankingSubject        `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
-	Policy              *RankingPolicy         `protobuf:"bytes,2,opt,name=policy,proto3" json:"policy,omitempty"`
-	Scope               *RankingScope          `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
-	Rules               *RankingRuleSet        `protobuf:"bytes,4,opt,name=rules,proto3" json:"rules,omitempty"`
-	RequestHash         string                 `protobuf:"bytes,5,opt,name=request_hash,json=requestHash,proto3" json:"request_hash,omitempty"`
-	ExpectedViewVersion string                 `protobuf:"bytes,6,opt,name=expected_view_version,json=expectedViewVersion,proto3" json:"expected_view_version,omitempty"`
-	OperationId         string                 `protobuf:"bytes,7,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Subject     *RankingSubject        `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
+	Policy      *RankingPolicy         `protobuf:"bytes,2,opt,name=policy,proto3" json:"policy,omitempty"`
+	Scope       *RankingScope          `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
+	Rules       *RankingRuleSet        `protobuf:"bytes,4,opt,name=rules,proto3" json:"rules,omitempty"`
+	RequestHash string                 `protobuf:"bytes,5,opt,name=request_hash,json=requestHash,proto3" json:"request_hash,omitempty"`
+	// expected_view_version 供旧调用方校验 Prepare 返回的数据版本。
+	ExpectedViewVersion string `protobuf:"bytes,6,opt,name=expected_view_version,json=expectedViewVersion,proto3" json:"expected_view_version,omitempty"`
+	// operation_id 可选，仅用于请求追踪，不用于请求去重或复用结果。
+	OperationId string `protobuf:"bytes,7,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	// confirmed_courses_version 非空时，在本次计算的一致视图中直接校验课程范围，
+	// 无需 Prepare；范围变化返回 FailedPrecondition / ranking_courses_changed。
+	// 同时传入 expected_view_version 时，课程范围和数据版本都必须匹配。
+	ConfirmedCoursesVersion string `protobuf:"bytes,8,opt,name=confirmed_courses_version,json=confirmedCoursesVersion,proto3" json:"confirmed_courses_version,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *ComputeRankingRequest) Reset() {
@@ -1904,6 +1938,13 @@ func (x *ComputeRankingRequest) GetOperationId() string {
 	return ""
 }
 
+func (x *ComputeRankingRequest) GetConfirmedCoursesVersion() string {
+	if x != nil {
+		return x.ConfirmedCoursesVersion
+	}
+	return ""
+}
+
 type ExclusionCount struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Reason        string                 `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
@@ -1972,8 +2013,12 @@ type CourseExplanation struct {
 	Reason          string                 `protobuf:"bytes,12,opt,name=reason,proto3" json:"reason,omitempty"`
 	Contribution    string                 `protobuf:"bytes,13,opt,name=contribution,proto3" json:"contribution,omitempty"`
 	AttemptEvidence []string               `protobuf:"bytes,14,rep,name=attempt_evidence,json=attemptEvidence,proto3" json:"attempt_evidence,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// original_category 保留采用来源的原始课程类别，无法确认时为空。
+	OriginalCategory string `protobuf:"bytes,15,opt,name=original_category,json=originalCategory,proto3" json:"original_category,omitempty"`
+	// type_basis 为当学期归类、全历史兜底或手动归类，无法确定时为空。
+	TypeBasis     string `protobuf:"bytes,16,opt,name=type_basis,json=typeBasis,proto3" json:"type_basis,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CourseExplanation) Reset() {
@@ -2104,21 +2149,36 @@ func (x *CourseExplanation) GetAttemptEvidence() []string {
 	return nil
 }
 
+func (x *CourseExplanation) GetOriginalCategory() string {
+	if x != nil {
+		return x.OriginalCategory
+	}
+	return ""
+}
+
+func (x *CourseExplanation) GetTypeBasis() string {
+	if x != nil {
+		return x.TypeBasis
+	}
+	return ""
+}
+
 type ComputeRankingResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// outcome 为 ranked、insufficient_participants、insufficient_courses 或 not_eligible。
-	Outcome       string                 `protobuf:"bytes,1,opt,name=outcome,proto3" json:"outcome,omitempty"`
-	Rank          uint32                 `protobuf:"varint,2,opt,name=rank,proto3" json:"rank,omitempty"`
-	Participants  uint32                 `protobuf:"varint,3,opt,name=participants,proto3" json:"participants,omitempty"`
-	TotalScore    string                 `protobuf:"bytes,4,opt,name=total_score,json=totalScore,proto3" json:"total_score,omitempty"`
-	Exclusions    []*ExclusionCount      `protobuf:"bytes,5,rep,name=exclusions,proto3" json:"exclusions,omitempty"`
-	Courses       []*CourseExplanation   `protobuf:"bytes,6,rep,name=courses,proto3" json:"courses,omitempty"`
-	Versions      *RankingVersions       `protobuf:"bytes,7,opt,name=versions,proto3" json:"versions,omitempty"`
-	DataCutoff    *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=data_cutoff,json=dataCutoff,proto3" json:"data_cutoff,omitempty"`
-	Reused        bool                   `protobuf:"varint,9,opt,name=reused,proto3" json:"reused,omitempty"`
-	ViewVersion   string                 `protobuf:"bytes,10,opt,name=view_version,json=viewVersion,proto3" json:"view_version,omitempty"`
-	Population    *PopulationSummary     `protobuf:"bytes,11,opt,name=population,proto3" json:"population,omitempty"`
-	Reason        string                 `protobuf:"bytes,12,opt,name=reason,proto3" json:"reason,omitempty"`
+	Outcome      string                 `protobuf:"bytes,1,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	Rank         uint32                 `protobuf:"varint,2,opt,name=rank,proto3" json:"rank,omitempty"`
+	Participants uint32                 `protobuf:"varint,3,opt,name=participants,proto3" json:"participants,omitempty"`
+	TotalScore   string                 `protobuf:"bytes,4,opt,name=total_score,json=totalScore,proto3" json:"total_score,omitempty"`
+	Exclusions   []*ExclusionCount      `protobuf:"bytes,5,rep,name=exclusions,proto3" json:"exclusions,omitempty"`
+	Courses      []*CourseExplanation   `protobuf:"bytes,6,rep,name=courses,proto3" json:"courses,omitempty"`
+	Versions     *RankingVersions       `protobuf:"bytes,7,opt,name=versions,proto3" json:"versions,omitempty"`
+	DataCutoff   *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=data_cutoff,json=dataCutoff,proto3" json:"data_cutoff,omitempty"`
+	// reused 保留为历史响应字段，新服务始终返回 false。
+	Reused        bool               `protobuf:"varint,9,opt,name=reused,proto3" json:"reused,omitempty"`
+	ViewVersion   string             `protobuf:"bytes,10,opt,name=view_version,json=viewVersion,proto3" json:"view_version,omitempty"`
+	Population    *PopulationSummary `protobuf:"bytes,11,opt,name=population,proto3" json:"population,omitempty"`
+	Reason        string             `protobuf:"bytes,12,opt,name=reason,proto3" json:"reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2336,8 +2396,12 @@ type ActualMajorCandidate struct {
 	Eligible           bool                   `protobuf:"varint,3,opt,name=eligible,proto3" json:"eligible,omitempty"`
 	Reason             string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
 	OwnMatchingCourses []string               `protobuf:"bytes,5,rep,name=own_matching_courses,json=ownMatchingCourses,proto3" json:"own_matching_courses,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// 学院原文，用于学院到班级的结构化选择，不拆解展示标签。
+	College string `protobuf:"bytes,6,opt,name=college,proto3" json:"college,omitempty"`
+	// 学籍班级原文，对应目标人群的 class_name。
+	ClassName     string `protobuf:"bytes,7,opt,name=class_name,json=className,proto3" json:"class_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ActualMajorCandidate) Reset() {
@@ -2403,6 +2467,20 @@ func (x *ActualMajorCandidate) GetOwnMatchingCourses() []string {
 		return x.OwnMatchingCourses
 	}
 	return nil
+}
+
+func (x *ActualMajorCandidate) GetCollege() string {
+	if x != nil {
+		return x.College
+	}
+	return ""
+}
+
+func (x *ActualMajorCandidate) GetClassName() string {
+	if x != nil {
+		return x.ClassName
+	}
+	return ""
 }
 
 type GetActualMajorRequest struct {
@@ -2947,7 +3025,7 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\asubject\x18\x01 \x01(\v2#.academic.ranking.v1.RankingSubjectR\asubject\x12:\n" +
 	"\x06policy\x18\x02 \x01(\v2\".academic.ranking.v1.RankingPolicyR\x06policy\x127\n" +
 	"\x05scope\x18\x03 \x01(\v2!.academic.ranking.v1.RankingScopeR\x05scope\x12<\n" +
-	"\x06period\x18\x04 \x01(\v2$.academic.ranking.v1.PeriodSelectionR\x06period\"\x8f\x04\n" +
+	"\x06period\x18\x04 \x01(\v2$.academic.ranking.v1.PeriodSelectionR\x06period\"\xc7\x04\n" +
 	"\x19GetRankingOptionsResponse\x12F\n" +
 	"\n" +
 	"population\x18\x01 \x01(\v2&.academic.ranking.v1.PopulationSummaryR\n" +
@@ -2958,7 +3036,8 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\bdefaults\x18\x05 \x01(\v2#.academic.ranking.v1.RankingRuleSetR\bdefaults\x12@\n" +
 	"\bversions\x18\x06 \x01(\v2$.academic.ranking.v1.RankingVersionsR\bversions\x12+\n" +
 	"\x11visibility_notice\x18\a \x01(\tR\x10visibilityNotice\x12:\n" +
-	"\x19available_attempt_presets\x18\b \x03(\tR\x17availableAttemptPresets\"\xc4\x02\n" +
+	"\x19available_attempt_presets\x18\b \x03(\tR\x17availableAttemptPresets\x126\n" +
+	"\x17visible_courses_version\x18\t \x01(\tR\x15visibleCoursesVersion\"\xc4\x02\n" +
 	"\x19ListRankingCoursesRequest\x12=\n" +
 	"\asubject\x18\x01 \x01(\v2#.academic.ranking.v1.RankingSubjectR\asubject\x12:\n" +
 	"\x06policy\x18\x02 \x01(\v2\".academic.ranking.v1.RankingPolicyR\x06policy\x127\n" +
@@ -2970,16 +3049,18 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\x1aListRankingCoursesResponse\x12<\n" +
 	"\acourses\x18\x01 \x03(\v2\".academic.ranking.v1.RankingCourseR\acourses\x12+\n" +
 	"\x11visibility_notice\x18\x02 \x01(\tR\x10visibilityNotice\x12@\n" +
-	"\bversions\x18\x03 \x01(\v2$.academic.ranking.v1.RankingVersionsR\bversions\"\xa9\x02\n" +
+	"\bversions\x18\x03 \x01(\v2$.academic.ranking.v1.RankingVersionsR\bversions\"\xe5\x02\n" +
 	"\x15PrepareRankingRequest\x12=\n" +
 	"\asubject\x18\x01 \x01(\v2#.academic.ranking.v1.RankingSubjectR\asubject\x12:\n" +
 	"\x06policy\x18\x02 \x01(\v2\".academic.ranking.v1.RankingPolicyR\x06policy\x127\n" +
 	"\x05scope\x18\x03 \x01(\v2!.academic.ranking.v1.RankingScopeR\x05scope\x129\n" +
 	"\x05rules\x18\x04 \x01(\v2#.academic.ranking.v1.RankingRuleSetR\x05rules\x12!\n" +
-	"\frequest_hash\x18\x05 \x01(\tR\vrequestHash\"\x8d\x01\n" +
+	"\frequest_hash\x18\x05 \x01(\tR\vrequestHash\x12:\n" +
+	"\x19confirmed_courses_version\x18\x06 \x01(\tR\x17confirmedCoursesVersion\"\xc5\x01\n" +
 	"\x16PrepareRankingResponse\x12!\n" +
 	"\fview_version\x18\x01 \x01(\tR\vviewVersion\x12P\n" +
-	"\rreused_result\x18\x02 \x01(\v2+.academic.ranking.v1.ComputeRankingResponseR\freusedResult\"\x80\x03\n" +
+	"\rreused_result\x18\x02 \x01(\v2+.academic.ranking.v1.ComputeRankingResponseR\freusedResult\x126\n" +
+	"\x17visible_courses_version\x18\x03 \x01(\tR\x15visibleCoursesVersion\"\xbc\x03\n" +
 	"\x15ComputeRankingRequest\x12=\n" +
 	"\asubject\x18\x01 \x01(\v2#.academic.ranking.v1.RankingSubjectR\asubject\x12:\n" +
 	"\x06policy\x18\x02 \x01(\v2\".academic.ranking.v1.RankingPolicyR\x06policy\x127\n" +
@@ -2987,10 +3068,11 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\x05rules\x18\x04 \x01(\v2#.academic.ranking.v1.RankingRuleSetR\x05rules\x12!\n" +
 	"\frequest_hash\x18\x05 \x01(\tR\vrequestHash\x122\n" +
 	"\x15expected_view_version\x18\x06 \x01(\tR\x13expectedViewVersion\x12!\n" +
-	"\foperation_id\x18\a \x01(\tR\voperationId\">\n" +
+	"\foperation_id\x18\a \x01(\tR\voperationId\x12:\n" +
+	"\x19confirmed_courses_version\x18\b \x01(\tR\x17confirmedCoursesVersion\">\n" +
 	"\x0eExclusionCount\x12\x16\n" +
 	"\x06reason\x18\x01 \x01(\tR\x06reason\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\rR\x05count\"\xf8\x03\n" +
+	"\x05count\x18\x02 \x01(\rR\x05count\"\xc4\x04\n" +
 	"\x11CourseExplanation\x12\x1d\n" +
 	"\n" +
 	"course_key\x18\x01 \x01(\tR\tcourseKey\x12\x1f\n" +
@@ -3009,7 +3091,10 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\bincluded\x18\v \x01(\bR\bincluded\x12\x16\n" +
 	"\x06reason\x18\f \x01(\tR\x06reason\x12\"\n" +
 	"\fcontribution\x18\r \x01(\tR\fcontribution\x12)\n" +
-	"\x10attempt_evidence\x18\x0e \x03(\tR\x0fattemptEvidence\"\xac\x04\n" +
+	"\x10attempt_evidence\x18\x0e \x03(\tR\x0fattemptEvidence\x12+\n" +
+	"\x11original_category\x18\x0f \x01(\tR\x10originalCategory\x12\x1d\n" +
+	"\n" +
+	"type_basis\x18\x10 \x01(\tR\ttypeBasis\"\xac\x04\n" +
 	"\x16ComputeRankingResponse\x12\x18\n" +
 	"\aoutcome\x18\x01 \x01(\tR\aoutcome\x12\x12\n" +
 	"\x04rank\x18\x02 \x01(\rR\x04rank\x12\"\n" +
@@ -3038,13 +3123,16 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\teffective\x18\x05 \x01(\bR\teffective\x12\x16\n" +
 	"\x06reason\x18\x06 \x01(\tR\x06reason\x129\n" +
 	"\n" +
-	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xaf\x01\n" +
+	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xe8\x01\n" +
 	"\x14ActualMajorCandidate\x12\x1b\n" +
 	"\tgroup_key\x18\x01 \x01(\tR\bgroupKey\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x1a\n" +
 	"\beligible\x18\x03 \x01(\bR\beligible\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\x120\n" +
-	"\x14own_matching_courses\x18\x05 \x03(\tR\x12ownMatchingCourses\"\x92\x01\n" +
+	"\x14own_matching_courses\x18\x05 \x03(\tR\x12ownMatchingCourses\x12\x18\n" +
+	"\acollege\x18\x06 \x01(\tR\acollege\x12\x1d\n" +
+	"\n" +
+	"class_name\x18\a \x01(\tR\tclassName\"\x92\x01\n" +
 	"\x15GetActualMajorRequest\x12=\n" +
 	"\asubject\x18\x01 \x01(\v2#.academic.ranking.v1.RankingSubjectR\asubject\x12:\n" +
 	"\x06policy\x18\x02 \x01(\v2\".academic.ranking.v1.RankingPolicyR\x06policy\"a\n" +
