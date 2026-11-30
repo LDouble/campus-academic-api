@@ -264,6 +264,10 @@ message CourseExplanation {
   string reason = 12;
   string contribution = 13;
   repeated string attempt_evidence = 14;
+  // original_category 保留采用来源的原始课程类别，无法确认时为空。
+  string original_category = 15;
+  // type_basis 为当学期归类、全历史兜底或手动归类，无法确定时为空。
+  string type_basis = 16;
 }
 
 message ComputeRankingResponse {

@@ -2013,8 +2013,12 @@ type CourseExplanation struct {
 	Reason          string                 `protobuf:"bytes,12,opt,name=reason,proto3" json:"reason,omitempty"`
 	Contribution    string                 `protobuf:"bytes,13,opt,name=contribution,proto3" json:"contribution,omitempty"`
 	AttemptEvidence []string               `protobuf:"bytes,14,rep,name=attempt_evidence,json=attemptEvidence,proto3" json:"attempt_evidence,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// original_category 保留采用来源的原始课程类别，无法确认时为空。
+	OriginalCategory string `protobuf:"bytes,15,opt,name=original_category,json=originalCategory,proto3" json:"original_category,omitempty"`
+	// type_basis 为当学期归类、全历史兜底或手动归类，无法确定时为空。
+	TypeBasis     string `protobuf:"bytes,16,opt,name=type_basis,json=typeBasis,proto3" json:"type_basis,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CourseExplanation) Reset() {
@@ -2143,6 +2147,20 @@ func (x *CourseExplanation) GetAttemptEvidence() []string {
 		return x.AttemptEvidence
 	}
 	return nil
+}
+
+func (x *CourseExplanation) GetOriginalCategory() string {
+	if x != nil {
+		return x.OriginalCategory
+	}
+	return ""
+}
+
+func (x *CourseExplanation) GetTypeBasis() string {
+	if x != nil {
+		return x.TypeBasis
+	}
+	return ""
 }
 
 type ComputeRankingResponse struct {
@@ -3036,7 +3054,7 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\x19confirmed_courses_version\x18\b \x01(\tR\x17confirmedCoursesVersion\">\n" +
 	"\x0eExclusionCount\x12\x16\n" +
 	"\x06reason\x18\x01 \x01(\tR\x06reason\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\rR\x05count\"\xf8\x03\n" +
+	"\x05count\x18\x02 \x01(\rR\x05count\"\xc4\x04\n" +
 	"\x11CourseExplanation\x12\x1d\n" +
 	"\n" +
 	"course_key\x18\x01 \x01(\tR\tcourseKey\x12\x1f\n" +
@@ -3055,7 +3073,10 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\bincluded\x18\v \x01(\bR\bincluded\x12\x16\n" +
 	"\x06reason\x18\f \x01(\tR\x06reason\x12\"\n" +
 	"\fcontribution\x18\r \x01(\tR\fcontribution\x12)\n" +
-	"\x10attempt_evidence\x18\x0e \x03(\tR\x0fattemptEvidence\"\xac\x04\n" +
+	"\x10attempt_evidence\x18\x0e \x03(\tR\x0fattemptEvidence\x12+\n" +
+	"\x11original_category\x18\x0f \x01(\tR\x10originalCategory\x12\x1d\n" +
+	"\n" +
+	"type_basis\x18\x10 \x01(\tR\ttypeBasis\"\xac\x04\n" +
 	"\x16ComputeRankingResponse\x12\x18\n" +
 	"\aoutcome\x18\x01 \x01(\tR\aoutcome\x12\x12\n" +
 	"\x04rank\x18\x02 \x01(\rR\x04rank\x12\"\n" +
