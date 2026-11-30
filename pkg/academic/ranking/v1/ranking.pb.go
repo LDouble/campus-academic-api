@@ -2396,8 +2396,12 @@ type ActualMajorCandidate struct {
 	Eligible           bool                   `protobuf:"varint,3,opt,name=eligible,proto3" json:"eligible,omitempty"`
 	Reason             string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
 	OwnMatchingCourses []string               `protobuf:"bytes,5,rep,name=own_matching_courses,json=ownMatchingCourses,proto3" json:"own_matching_courses,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// 学院原文，用于学院到班级的结构化选择，不拆解展示标签。
+	College string `protobuf:"bytes,6,opt,name=college,proto3" json:"college,omitempty"`
+	// 学籍班级原文，对应目标人群的 class_name。
+	ClassName     string `protobuf:"bytes,7,opt,name=class_name,json=className,proto3" json:"class_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ActualMajorCandidate) Reset() {
@@ -2463,6 +2467,20 @@ func (x *ActualMajorCandidate) GetOwnMatchingCourses() []string {
 		return x.OwnMatchingCourses
 	}
 	return nil
+}
+
+func (x *ActualMajorCandidate) GetCollege() string {
+	if x != nil {
+		return x.College
+	}
+	return ""
+}
+
+func (x *ActualMajorCandidate) GetClassName() string {
+	if x != nil {
+		return x.ClassName
+	}
+	return ""
 }
 
 type GetActualMajorRequest struct {
@@ -3105,13 +3123,16 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\teffective\x18\x05 \x01(\bR\teffective\x12\x16\n" +
 	"\x06reason\x18\x06 \x01(\tR\x06reason\x129\n" +
 	"\n" +
-	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xaf\x01\n" +
+	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xe8\x01\n" +
 	"\x14ActualMajorCandidate\x12\x1b\n" +
 	"\tgroup_key\x18\x01 \x01(\tR\bgroupKey\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x1a\n" +
 	"\beligible\x18\x03 \x01(\bR\beligible\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\x120\n" +
-	"\x14own_matching_courses\x18\x05 \x03(\tR\x12ownMatchingCourses\"\x92\x01\n" +
+	"\x14own_matching_courses\x18\x05 \x03(\tR\x12ownMatchingCourses\x12\x18\n" +
+	"\acollege\x18\x06 \x01(\tR\acollege\x12\x1d\n" +
+	"\n" +
+	"class_name\x18\a \x01(\tR\tclassName\"\x92\x01\n" +
 	"\x15GetActualMajorRequest\x12=\n" +
 	"\asubject\x18\x01 \x01(\v2#.academic.ranking.v1.RankingSubjectR\asubject\x12:\n" +
 	"\x06policy\x18\x02 \x01(\v2\".academic.ranking.v1.RankingPolicyR\x06policy\"a\n" +
