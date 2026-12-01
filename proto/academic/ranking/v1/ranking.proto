@@ -34,7 +34,10 @@ message ActualMajorValidation {
   string class_coverage_ratio = 2;
   string exclusive_ratio = 3;
   uint32 min_class_size = 4;
+  // major_course_types 保留旧版本按原始 course_type 判断候选课的配置，供滚动升级兼容。
   repeated string major_course_types = 5;
+  // major_course_categories 按原始 course_category 指定候选课大类；非空时优先于旧类型配置。
+  repeated string major_course_categories = 6;
 }
 
 message RankingPolicy {
