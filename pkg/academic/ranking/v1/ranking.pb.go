@@ -97,9 +97,12 @@ type ActualMajorValidation struct {
 	ClassCoverageRatio string                 `protobuf:"bytes,2,opt,name=class_coverage_ratio,json=classCoverageRatio,proto3" json:"class_coverage_ratio,omitempty"`
 	ExclusiveRatio     string                 `protobuf:"bytes,3,opt,name=exclusive_ratio,json=exclusiveRatio,proto3" json:"exclusive_ratio,omitempty"`
 	MinClassSize       uint32                 `protobuf:"varint,4,opt,name=min_class_size,json=minClassSize,proto3" json:"min_class_size,omitempty"`
-	MajorCourseTypes   []string               `protobuf:"bytes,5,rep,name=major_course_types,json=majorCourseTypes,proto3" json:"major_course_types,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// major_course_types 保留旧版本按原始 course_type 判断候选课的配置，供滚动升级兼容。
+	MajorCourseTypes []string `protobuf:"bytes,5,rep,name=major_course_types,json=majorCourseTypes,proto3" json:"major_course_types,omitempty"`
+	// major_course_categories 按原始 course_category 指定候选课大类；非空时优先于旧类型配置。
+	MajorCourseCategories []string `protobuf:"bytes,6,rep,name=major_course_categories,json=majorCourseCategories,proto3" json:"major_course_categories,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *ActualMajorValidation) Reset() {
@@ -163,6 +166,13 @@ func (x *ActualMajorValidation) GetMinClassSize() uint32 {
 func (x *ActualMajorValidation) GetMajorCourseTypes() []string {
 	if x != nil {
 		return x.MajorCourseTypes
+	}
+	return nil
+}
+
+func (x *ActualMajorValidation) GetMajorCourseCategories() []string {
+	if x != nil {
+		return x.MajorCourseCategories
 	}
 	return nil
 }
@@ -2895,13 +2905,14 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\x0feducation_level\x18\x02 \x01(\tR\x0eeducationLevel\x12\x1d\n" +
 	"\n" +
 	"student_no\x18\x03 \x01(\tR\tstudentNo\x12'\n" +
-	"\x0frequester_scope\x18\x04 \x01(\tR\x0erequesterScope\"\xf2\x01\n" +
+	"\x0frequester_scope\x18\x04 \x01(\tR\x0erequesterScope\"\xaa\x02\n" +
 	"\x15ActualMajorValidation\x12*\n" +
 	"\x11min_major_courses\x18\x01 \x01(\rR\x0fminMajorCourses\x120\n" +
 	"\x14class_coverage_ratio\x18\x02 \x01(\tR\x12classCoverageRatio\x12'\n" +
 	"\x0fexclusive_ratio\x18\x03 \x01(\tR\x0eexclusiveRatio\x12$\n" +
 	"\x0emin_class_size\x18\x04 \x01(\rR\fminClassSize\x12,\n" +
-	"\x12major_course_types\x18\x05 \x03(\tR\x10majorCourseTypes\"\x94\x02\n" +
+	"\x12major_course_types\x18\x05 \x03(\tR\x10majorCourseTypes\x126\n" +
+	"\x17major_course_categories\x18\x06 \x03(\tR\x15majorCourseCategories\"\x94\x02\n" +
 	"\rRankingPolicy\x12)\n" +
 	"\x10min_participants\x18\x01 \x01(\rR\x0fminParticipants\x12\x1f\n" +
 	"\vmin_courses\x18\x02 \x01(\rR\n" +
