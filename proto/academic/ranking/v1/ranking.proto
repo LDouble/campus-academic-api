@@ -182,6 +182,10 @@ message GetRankingOptionsRequest {
   RankingPolicy policy = 2;
   RankingScope scope = 3;
   PeriodSelection period = 4;
+  // auto_latest 在未指定具体学期或学年时，自动选择本人最新有成绩的学期。
+  bool auto_latest = 5;
+  // include_courses 为 true 时，在同一次响应中附带当前范围的全量可见课程。
+  bool include_courses = 6;
 }
 
 message GetRankingOptionsResponse {
@@ -195,6 +199,10 @@ message GetRankingOptionsResponse {
   repeated string available_attempt_presets = 8;
   // visible_courses_version 标识当前可操作的课程与类型范围，仅成绩变化时保持不变。
   string visible_courses_version = 9;
+  // resolved_period 返回本次选项实际使用的统计期，包括 auto_latest 自动选定的学期。
+  PeriodSelection resolved_period = 10;
+  // visible_courses 仅在 include_courses 为 true 时填充，复用本次选项的课程范围。
+  repeated RankingCourse visible_courses = 11;
 }
 
 message ListRankingCoursesRequest {

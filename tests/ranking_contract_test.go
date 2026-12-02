@@ -51,3 +51,66 @@ func TestActualMajorCategoryPolicySurvivesOldClientRelay(t *testing.T) {
 		t.Fatalf("经过旧客户端后配置丢失: got=%v want=%v", &restored, policy)
 	}
 }
+
+func TestRankingOptionsExtensionsSurviveOldClientRelay(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		message    proto.Message
+		legacySize int
+	}{
+		{
+			name: "request",
+			message: &pb.GetRankingOptionsRequest{
+				Period:         &pb.PeriodSelection{Mode: "terms"},
+				AutoLatest:     true,
+				IncludeCourses: true,
+			},
+			legacySize: 4,
+		},
+		{
+			name: "response",
+			message: &pb.GetRankingOptionsResponse{
+				VisibleCoursesVersion: "unchanged-course-scope",
+				ResolvedPeriod:        &pb.PeriodSelection{Mode: "terms", TermCodes: []string{"2026-2027-1"}},
+				VisibleCourses: []*pb.RankingCourse{{
+					CourseKey: "course-1", CourseCode: "001", CourseName: "高等数学", CourseType: "必修", OwnHasGrades: true,
+				}},
+			},
+			legacySize: 9,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			wire, err := proto.Marshal(tc.message)
+			if err != nil {
+				t.Fatal(err)
+			}
+			descriptor := tc.message.ProtoReflect().Descriptor()
+			file := protodesc.ToFileDescriptorProto(descriptor.ParentFile())
+			for _, message := range file.MessageType {
+				if message.GetName() == string(descriptor.Name()) {
+					// 旧客户端仍可读取原有字段，并在转发时保留新增字段。
+					message.Field = message.Field[:tc.legacySize]
+				}
+			}
+			legacyFile, err := protodesc.NewFile(file, protoregistry.GlobalFiles)
+			if err != nil {
+				t.Fatal(err)
+			}
+			legacy := dynamicpb.NewMessage(legacyFile.Messages().ByName(descriptor.Name()))
+			if err = proto.Unmarshal(wire, legacy); err != nil {
+				t.Fatal(err)
+			}
+			relayed, err := proto.Marshal(legacy)
+			if err != nil {
+				t.Fatal(err)
+			}
+			restored := tc.message.ProtoReflect().New().Interface()
+			if err = proto.Unmarshal(relayed, restored); err != nil {
+				t.Fatal(err)
+			}
+			if !proto.Equal(tc.message, restored) {
+				t.Fatalf("经过旧客户端后选项字段丢失: got=%v want=%v", restored, tc.message)
+			}
+		})
+	}
+}
