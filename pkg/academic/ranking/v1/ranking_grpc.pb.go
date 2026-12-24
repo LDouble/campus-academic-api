@@ -19,14 +19,22 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AcademicRankingService_GetRankingOptions_FullMethodName         = "/academic.ranking.v1.AcademicRankingService/GetRankingOptions"
-	AcademicRankingService_ListRankingCourses_FullMethodName        = "/academic.ranking.v1.AcademicRankingService/ListRankingCourses"
-	AcademicRankingService_PrepareRanking_FullMethodName            = "/academic.ranking.v1.AcademicRankingService/PrepareRanking"
-	AcademicRankingService_ComputeRanking_FullMethodName            = "/academic.ranking.v1.AcademicRankingService/ComputeRanking"
-	AcademicRankingService_GetActualMajor_FullMethodName            = "/academic.ranking.v1.AcademicRankingService/GetActualMajor"
-	AcademicRankingService_ListActualMajorCandidates_FullMethodName = "/academic.ranking.v1.AcademicRankingService/ListActualMajorCandidates"
-	AcademicRankingService_SaveActualMajor_FullMethodName           = "/academic.ranking.v1.AcademicRankingService/SaveActualMajor"
-	AcademicRankingService_RebuildProjection_FullMethodName         = "/academic.ranking.v1.AcademicRankingService/RebuildProjection"
+	AcademicRankingService_GetRankingOptions_FullMethodName            = "/academic.ranking.v1.AcademicRankingService/GetRankingOptions"
+	AcademicRankingService_GetRankingOptionsV2_FullMethodName          = "/academic.ranking.v1.AcademicRankingService/GetRankingOptionsV2"
+	AcademicRankingService_ComputeRankingV2_FullMethodName             = "/academic.ranking.v1.AcademicRankingService/ComputeRankingV2"
+	AcademicRankingService_PreviewRuleMatches_FullMethodName           = "/academic.ranking.v1.AcademicRankingService/PreviewRuleMatches"
+	AcademicRankingService_InspectAuthorizedMemberTrace_FullMethodName = "/academic.ranking.v1.AcademicRankingService/InspectAuthorizedMemberTrace"
+	AcademicRankingService_ApplyRankingClassSnapshot_FullMethodName    = "/academic.ranking.v1.AcademicRankingService/ApplyRankingClassSnapshot"
+	AcademicRankingService_GetCustomClassRankingOptions_FullMethodName = "/academic.ranking.v1.AcademicRankingService/GetCustomClassRankingOptions"
+	AcademicRankingService_ComputeCustomClassRanking_FullMethodName    = "/academic.ranking.v1.AcademicRankingService/ComputeCustomClassRanking"
+	AcademicRankingService_GetCustomClassRankingSummary_FullMethodName = "/academic.ranking.v1.AcademicRankingService/GetCustomClassRankingSummary"
+	AcademicRankingService_ListRankingCourses_FullMethodName           = "/academic.ranking.v1.AcademicRankingService/ListRankingCourses"
+	AcademicRankingService_PrepareRanking_FullMethodName               = "/academic.ranking.v1.AcademicRankingService/PrepareRanking"
+	AcademicRankingService_ComputeRanking_FullMethodName               = "/academic.ranking.v1.AcademicRankingService/ComputeRanking"
+	AcademicRankingService_GetActualMajor_FullMethodName               = "/academic.ranking.v1.AcademicRankingService/GetActualMajor"
+	AcademicRankingService_ListActualMajorCandidates_FullMethodName    = "/academic.ranking.v1.AcademicRankingService/ListActualMajorCandidates"
+	AcademicRankingService_SaveActualMajor_FullMethodName              = "/academic.ranking.v1.AcademicRankingService/SaveActualMajor"
+	AcademicRankingService_RebuildProjection_FullMethodName            = "/academic.ranking.v1.AcademicRankingService/RebuildProjection"
 )
 
 // AcademicRankingServiceClient is the client API for AcademicRankingService service.
@@ -37,6 +45,20 @@ const (
 // 服务端须验证调用方身份，每个响应只能包含发起人本人的成绩解释。
 type AcademicRankingServiceClient interface {
 	GetRankingOptions(ctx context.Context, in *GetRankingOptionsRequest, opts ...grpc.CallOption) (*GetRankingOptionsResponse, error)
+	// 仅返回本人可用能力和可操作课程；未实现时不得退回 v1 计算同一份规则。
+	GetRankingOptionsV2(ctx context.Context, in *GetRankingOptionsV2Request, opts ...grpc.CallOption) (*GetRankingOptionsV2Response, error)
+	// 单次正式计算仅解释本人，不接受候选名单、代查目标或客户端修改后的政策。
+	ComputeRankingV2(ctx context.Context, in *ComputeRankingV2Request, opts ...grpc.CallOption) (*ComputeRankingV2Response, error)
+	// 只解释本人确定分规则的命中，不生成排名或消耗正式计算次数。
+	PreviewRuleMatches(ctx context.Context, in *PreviewRuleMatchesRequest, opts ...grpc.CallOption) (*PreviewRuleMatchesResponse, error)
+	// 仅授权核分；固定班级版本和目标绑定经独立复核，不返回名次或群体统计。
+	InspectAuthorizedMemberTrace(ctx context.Context, in *InspectAuthorizedMemberTraceRequest, opts ...grpc.CallOption) (*InspectAuthorizedMemberTraceResponse, error)
+	// 仅专属投影服务身份可写入完整固定班级快照；普通平台排名/核分身份无此权限。
+	ApplyRankingClassSnapshot(ctx context.Context, in *ApplyRankingClassSnapshotRequest, opts ...grpc.CallOption) (*ApplyRankingClassSnapshotResponse, error)
+	// 仅固定自定义班级；成员名单由可信平台主库解析及教务投影验证。
+	GetCustomClassRankingOptions(ctx context.Context, in *GetCustomClassRankingOptionsRequest, opts ...grpc.CallOption) (*GetCustomClassRankingOptionsResponse, error)
+	ComputeCustomClassRanking(ctx context.Context, in *ComputeCustomClassRankingRequest, opts ...grpc.CallOption) (*ComputeCustomClassRankingResponse, error)
+	GetCustomClassRankingSummary(ctx context.Context, in *GetCustomClassRankingSummaryRequest, opts ...grpc.CallOption) (*GetCustomClassRankingSummaryResponse, error)
 	ListRankingCourses(ctx context.Context, in *ListRankingCoursesRequest, opts ...grpc.CallOption) (*ListRankingCoursesResponse, error)
 	// PrepareRanking 校验用户确认的课程范围，并返回短时数据一致性校验所需版本。
 	PrepareRanking(ctx context.Context, in *PrepareRankingRequest, opts ...grpc.CallOption) (*PrepareRankingResponse, error)
@@ -60,6 +82,86 @@ func (c *academicRankingServiceClient) GetRankingOptions(ctx context.Context, in
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetRankingOptionsResponse)
 	err := c.cc.Invoke(ctx, AcademicRankingService_GetRankingOptions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *academicRankingServiceClient) GetRankingOptionsV2(ctx context.Context, in *GetRankingOptionsV2Request, opts ...grpc.CallOption) (*GetRankingOptionsV2Response, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetRankingOptionsV2Response)
+	err := c.cc.Invoke(ctx, AcademicRankingService_GetRankingOptionsV2_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *academicRankingServiceClient) ComputeRankingV2(ctx context.Context, in *ComputeRankingV2Request, opts ...grpc.CallOption) (*ComputeRankingV2Response, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ComputeRankingV2Response)
+	err := c.cc.Invoke(ctx, AcademicRankingService_ComputeRankingV2_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *academicRankingServiceClient) PreviewRuleMatches(ctx context.Context, in *PreviewRuleMatchesRequest, opts ...grpc.CallOption) (*PreviewRuleMatchesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PreviewRuleMatchesResponse)
+	err := c.cc.Invoke(ctx, AcademicRankingService_PreviewRuleMatches_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *academicRankingServiceClient) InspectAuthorizedMemberTrace(ctx context.Context, in *InspectAuthorizedMemberTraceRequest, opts ...grpc.CallOption) (*InspectAuthorizedMemberTraceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(InspectAuthorizedMemberTraceResponse)
+	err := c.cc.Invoke(ctx, AcademicRankingService_InspectAuthorizedMemberTrace_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *academicRankingServiceClient) ApplyRankingClassSnapshot(ctx context.Context, in *ApplyRankingClassSnapshotRequest, opts ...grpc.CallOption) (*ApplyRankingClassSnapshotResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ApplyRankingClassSnapshotResponse)
+	err := c.cc.Invoke(ctx, AcademicRankingService_ApplyRankingClassSnapshot_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *academicRankingServiceClient) GetCustomClassRankingOptions(ctx context.Context, in *GetCustomClassRankingOptionsRequest, opts ...grpc.CallOption) (*GetCustomClassRankingOptionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetCustomClassRankingOptionsResponse)
+	err := c.cc.Invoke(ctx, AcademicRankingService_GetCustomClassRankingOptions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *academicRankingServiceClient) ComputeCustomClassRanking(ctx context.Context, in *ComputeCustomClassRankingRequest, opts ...grpc.CallOption) (*ComputeCustomClassRankingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ComputeCustomClassRankingResponse)
+	err := c.cc.Invoke(ctx, AcademicRankingService_ComputeCustomClassRanking_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *academicRankingServiceClient) GetCustomClassRankingSummary(ctx context.Context, in *GetCustomClassRankingSummaryRequest, opts ...grpc.CallOption) (*GetCustomClassRankingSummaryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetCustomClassRankingSummaryResponse)
+	err := c.cc.Invoke(ctx, AcademicRankingService_GetCustomClassRankingSummary_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -144,6 +246,20 @@ func (c *academicRankingServiceClient) RebuildProjection(ctx context.Context, in
 // 服务端须验证调用方身份，每个响应只能包含发起人本人的成绩解释。
 type AcademicRankingServiceServer interface {
 	GetRankingOptions(context.Context, *GetRankingOptionsRequest) (*GetRankingOptionsResponse, error)
+	// 仅返回本人可用能力和可操作课程；未实现时不得退回 v1 计算同一份规则。
+	GetRankingOptionsV2(context.Context, *GetRankingOptionsV2Request) (*GetRankingOptionsV2Response, error)
+	// 单次正式计算仅解释本人，不接受候选名单、代查目标或客户端修改后的政策。
+	ComputeRankingV2(context.Context, *ComputeRankingV2Request) (*ComputeRankingV2Response, error)
+	// 只解释本人确定分规则的命中，不生成排名或消耗正式计算次数。
+	PreviewRuleMatches(context.Context, *PreviewRuleMatchesRequest) (*PreviewRuleMatchesResponse, error)
+	// 仅授权核分；固定班级版本和目标绑定经独立复核，不返回名次或群体统计。
+	InspectAuthorizedMemberTrace(context.Context, *InspectAuthorizedMemberTraceRequest) (*InspectAuthorizedMemberTraceResponse, error)
+	// 仅专属投影服务身份可写入完整固定班级快照；普通平台排名/核分身份无此权限。
+	ApplyRankingClassSnapshot(context.Context, *ApplyRankingClassSnapshotRequest) (*ApplyRankingClassSnapshotResponse, error)
+	// 仅固定自定义班级；成员名单由可信平台主库解析及教务投影验证。
+	GetCustomClassRankingOptions(context.Context, *GetCustomClassRankingOptionsRequest) (*GetCustomClassRankingOptionsResponse, error)
+	ComputeCustomClassRanking(context.Context, *ComputeCustomClassRankingRequest) (*ComputeCustomClassRankingResponse, error)
+	GetCustomClassRankingSummary(context.Context, *GetCustomClassRankingSummaryRequest) (*GetCustomClassRankingSummaryResponse, error)
 	ListRankingCourses(context.Context, *ListRankingCoursesRequest) (*ListRankingCoursesResponse, error)
 	// PrepareRanking 校验用户确认的课程范围，并返回短时数据一致性校验所需版本。
 	PrepareRanking(context.Context, *PrepareRankingRequest) (*PrepareRankingResponse, error)
@@ -165,6 +281,30 @@ type UnimplementedAcademicRankingServiceServer struct{}
 
 func (UnimplementedAcademicRankingServiceServer) GetRankingOptions(context.Context, *GetRankingOptionsRequest) (*GetRankingOptionsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetRankingOptions not implemented")
+}
+func (UnimplementedAcademicRankingServiceServer) GetRankingOptionsV2(context.Context, *GetRankingOptionsV2Request) (*GetRankingOptionsV2Response, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetRankingOptionsV2 not implemented")
+}
+func (UnimplementedAcademicRankingServiceServer) ComputeRankingV2(context.Context, *ComputeRankingV2Request) (*ComputeRankingV2Response, error) {
+	return nil, status.Error(codes.Unimplemented, "method ComputeRankingV2 not implemented")
+}
+func (UnimplementedAcademicRankingServiceServer) PreviewRuleMatches(context.Context, *PreviewRuleMatchesRequest) (*PreviewRuleMatchesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PreviewRuleMatches not implemented")
+}
+func (UnimplementedAcademicRankingServiceServer) InspectAuthorizedMemberTrace(context.Context, *InspectAuthorizedMemberTraceRequest) (*InspectAuthorizedMemberTraceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method InspectAuthorizedMemberTrace not implemented")
+}
+func (UnimplementedAcademicRankingServiceServer) ApplyRankingClassSnapshot(context.Context, *ApplyRankingClassSnapshotRequest) (*ApplyRankingClassSnapshotResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ApplyRankingClassSnapshot not implemented")
+}
+func (UnimplementedAcademicRankingServiceServer) GetCustomClassRankingOptions(context.Context, *GetCustomClassRankingOptionsRequest) (*GetCustomClassRankingOptionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetCustomClassRankingOptions not implemented")
+}
+func (UnimplementedAcademicRankingServiceServer) ComputeCustomClassRanking(context.Context, *ComputeCustomClassRankingRequest) (*ComputeCustomClassRankingResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ComputeCustomClassRanking not implemented")
+}
+func (UnimplementedAcademicRankingServiceServer) GetCustomClassRankingSummary(context.Context, *GetCustomClassRankingSummaryRequest) (*GetCustomClassRankingSummaryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetCustomClassRankingSummary not implemented")
 }
 func (UnimplementedAcademicRankingServiceServer) ListRankingCourses(context.Context, *ListRankingCoursesRequest) (*ListRankingCoursesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListRankingCourses not implemented")
@@ -223,6 +363,150 @@ func _AcademicRankingService_GetRankingOptions_Handler(srv interface{}, ctx cont
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AcademicRankingServiceServer).GetRankingOptions(ctx, req.(*GetRankingOptionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AcademicRankingService_GetRankingOptionsV2_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetRankingOptionsV2Request)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcademicRankingServiceServer).GetRankingOptionsV2(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcademicRankingService_GetRankingOptionsV2_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcademicRankingServiceServer).GetRankingOptionsV2(ctx, req.(*GetRankingOptionsV2Request))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AcademicRankingService_ComputeRankingV2_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ComputeRankingV2Request)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcademicRankingServiceServer).ComputeRankingV2(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcademicRankingService_ComputeRankingV2_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcademicRankingServiceServer).ComputeRankingV2(ctx, req.(*ComputeRankingV2Request))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AcademicRankingService_PreviewRuleMatches_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PreviewRuleMatchesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcademicRankingServiceServer).PreviewRuleMatches(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcademicRankingService_PreviewRuleMatches_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcademicRankingServiceServer).PreviewRuleMatches(ctx, req.(*PreviewRuleMatchesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AcademicRankingService_InspectAuthorizedMemberTrace_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(InspectAuthorizedMemberTraceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcademicRankingServiceServer).InspectAuthorizedMemberTrace(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcademicRankingService_InspectAuthorizedMemberTrace_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcademicRankingServiceServer).InspectAuthorizedMemberTrace(ctx, req.(*InspectAuthorizedMemberTraceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AcademicRankingService_ApplyRankingClassSnapshot_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ApplyRankingClassSnapshotRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcademicRankingServiceServer).ApplyRankingClassSnapshot(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcademicRankingService_ApplyRankingClassSnapshot_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcademicRankingServiceServer).ApplyRankingClassSnapshot(ctx, req.(*ApplyRankingClassSnapshotRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AcademicRankingService_GetCustomClassRankingOptions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetCustomClassRankingOptionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcademicRankingServiceServer).GetCustomClassRankingOptions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcademicRankingService_GetCustomClassRankingOptions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcademicRankingServiceServer).GetCustomClassRankingOptions(ctx, req.(*GetCustomClassRankingOptionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AcademicRankingService_ComputeCustomClassRanking_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ComputeCustomClassRankingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcademicRankingServiceServer).ComputeCustomClassRanking(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcademicRankingService_ComputeCustomClassRanking_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcademicRankingServiceServer).ComputeCustomClassRanking(ctx, req.(*ComputeCustomClassRankingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AcademicRankingService_GetCustomClassRankingSummary_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetCustomClassRankingSummaryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcademicRankingServiceServer).GetCustomClassRankingSummary(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcademicRankingService_GetCustomClassRankingSummary_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcademicRankingServiceServer).GetCustomClassRankingSummary(ctx, req.(*GetCustomClassRankingSummaryRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -363,6 +647,38 @@ var AcademicRankingService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetRankingOptions",
 			Handler:    _AcademicRankingService_GetRankingOptions_Handler,
+		},
+		{
+			MethodName: "GetRankingOptionsV2",
+			Handler:    _AcademicRankingService_GetRankingOptionsV2_Handler,
+		},
+		{
+			MethodName: "ComputeRankingV2",
+			Handler:    _AcademicRankingService_ComputeRankingV2_Handler,
+		},
+		{
+			MethodName: "PreviewRuleMatches",
+			Handler:    _AcademicRankingService_PreviewRuleMatches_Handler,
+		},
+		{
+			MethodName: "InspectAuthorizedMemberTrace",
+			Handler:    _AcademicRankingService_InspectAuthorizedMemberTrace_Handler,
+		},
+		{
+			MethodName: "ApplyRankingClassSnapshot",
+			Handler:    _AcademicRankingService_ApplyRankingClassSnapshot_Handler,
+		},
+		{
+			MethodName: "GetCustomClassRankingOptions",
+			Handler:    _AcademicRankingService_GetCustomClassRankingOptions_Handler,
+		},
+		{
+			MethodName: "ComputeCustomClassRanking",
+			Handler:    _AcademicRankingService_ComputeCustomClassRanking_Handler,
+		},
+		{
+			MethodName: "GetCustomClassRankingSummary",
+			Handler:    _AcademicRankingService_GetCustomClassRankingSummary_Handler,
 		},
 		{
 			MethodName: "ListRankingCourses",

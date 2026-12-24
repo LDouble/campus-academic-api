@@ -10,6 +10,20 @@ option go_package = "github.com/LDouble/campus-academic-api/pkg/academic/ranking
 // 服务端须验证调用方身份，每个响应只能包含发起人本人的成绩解释。
 service AcademicRankingService {
   rpc GetRankingOptions(GetRankingOptionsRequest) returns (GetRankingOptionsResponse);
+  // 仅返回本人可用能力和可操作课程；未实现时不得退回 v1 计算同一份规则。
+  rpc GetRankingOptionsV2(GetRankingOptionsV2Request) returns (GetRankingOptionsV2Response);
+  // 单次正式计算仅解释本人，不接受候选名单、代查目标或客户端修改后的政策。
+  rpc ComputeRankingV2(ComputeRankingV2Request) returns (ComputeRankingV2Response);
+  // 只解释本人确定分规则的命中，不生成排名或消耗正式计算次数。
+  rpc PreviewRuleMatches(PreviewRuleMatchesRequest) returns (PreviewRuleMatchesResponse);
+  // 仅授权核分；固定班级版本和目标绑定经独立复核，不返回名次或群体统计。
+  rpc InspectAuthorizedMemberTrace(InspectAuthorizedMemberTraceRequest) returns (InspectAuthorizedMemberTraceResponse);
+  // 仅专属投影服务身份可写入完整固定班级快照；普通平台排名/核分身份无此权限。
+  rpc ApplyRankingClassSnapshot(ApplyRankingClassSnapshotRequest) returns (ApplyRankingClassSnapshotResponse);
+  // 仅固定自定义班级；成员名单由可信平台主库解析及教务投影验证。
+  rpc GetCustomClassRankingOptions(GetCustomClassRankingOptionsRequest) returns (GetCustomClassRankingOptionsResponse);
+  rpc ComputeCustomClassRanking(ComputeCustomClassRankingRequest) returns (ComputeCustomClassRankingResponse);
+  rpc GetCustomClassRankingSummary(GetCustomClassRankingSummaryRequest) returns (GetCustomClassRankingSummaryResponse);
   rpc ListRankingCourses(ListRankingCoursesRequest) returns (ListRankingCoursesResponse);
   // PrepareRanking 校验用户确认的课程范围，并返回短时数据一致性校验所需版本。
   rpc PrepareRanking(PrepareRankingRequest) returns (PrepareRankingResponse);
@@ -46,6 +60,21 @@ message RankingPolicy {
   repeated string default_excluded_course_types = 3;
   ActualMajorValidation actual_major = 4;
   string config_version = 5;
+  // v2 后台发布的审核策略；未提供时所有参照能力关闭，禁止从客户端表单补全。
+  RankingReferenceAccessV2 reference_access_v2 = 6;
+}
+
+// 只受信任地随 v2 RPC 传入，不向终端透传；排名主体和人数下限沿用已有可信字段。
+message RankingReferenceAccessV2 {
+  string policy_version = 1;
+  // 仅批准的本人及固定成员/学校分区来源。跨人最高分、任意群体及用户自定义统计人群均无开放开关。
+  repeated string allowed_scopes = 2;
+  bool allow_reference_mean = 3;
+  bool allow_difficulty_mean = 4;
+  // 对含已批准统计期与整份规则的确定性 protobuf 作 SHA-256；不能凭预设名称放行。
+  repeated string reviewed_rule_hashes = 5;
+  // 独立审批的本人其余课程最高分，仅能用于映射，不扩大为跨人极值或难度来源。
+  bool allow_own_max = 6;
 }
 
 message PopulationScope {
@@ -135,6 +164,10 @@ message RankingVersions {
   string config_version = 3;
   string projection_generation = 4;
   string view_version = 5;
+  // 本次实际依赖的域（own/group/school）各自绑定一个不透明版本，不含统计值。
+  map<string, string> reference_versions = 6;
+  // 实际使用的已审批培养方案固定摘要；无方案留空。
+  string curriculum_sha256 = 7;
 }
 
 message PopulationSummary {
@@ -351,4 +384,397 @@ message RebuildProjectionRequest {
 message RebuildProjectionResponse {
   string run_id = 1;
   string status = 2;
+}
+
+// 下列 v2 规则载体单独使用，不改变任何 v1 消息的语义。
+message CourseMatcher {
+  repeated MatchCondition match_any = 1;
+  repeated MatchCondition exclude_any = 2;
+}
+
+message MatchCondition {
+  // field: course_code | course_name | raw_type | curriculum_module | term_code
+  string field = 1;
+  // op: exact | prefix | contains
+  string op = 2;
+  repeated string values = 3;
+}
+
+message CourseGroupRule {
+  string group_id = 1;
+  string name = 2;
+  CourseMatcher matcher = 3;
+}
+
+message CourseGroupPolicy {
+  string group_id = 1;
+  bool enabled = 2;
+  // selection: all | highest | earliest
+  string selection = 3;
+  optional string credit_limit = 4;
+  // boundary: partial | whole
+  string boundary = 5;
+  optional uint32 max_courses = 6;
+  optional uint32 min_courses = 7;
+  string weight = 8;
+  optional string contribution_limit = 9;
+  bool difficulty_exempt = 10;
+  // 默认 true；为 false 时该组不计入有效学分奖励基数
+  optional bool bonus_eligible = 11;
+}
+
+message ReferenceSpec {
+  // scope: own_courses | group_course_term | group_course | group_all
+  //        | school_course_term | school_course | school_all
+  string scope = 1;
+  // stat: avg | max
+  string stat = 2;
+  // 样本不足或缺失时的确定性降级（可嵌套，最大深度 4）
+  ScoreValueResolver fallback = 3;
+}
+
+message ScoreValueResolver {
+  // kind: ignore | fixed | clamp | reference
+  string kind = 1;
+  optional string fixed_value = 2;
+  optional string clamp_min = 3;
+  optional string clamp_max = 4;
+  ReferenceSpec reference = 5;
+}
+
+message ScoreMappingRule {
+  string rule_id = 1;
+  string label = 2;
+  repeated string raw_text_in = 3;
+  optional string numeric_min = 4;
+  optional string numeric_max = 5;
+  CourseMatcher course_matcher = 6;
+  repeated string course_group_in = 7;
+  ScoreValueResolver resolve = 8;
+}
+
+message DifficultyModifierConfig {
+  bool enabled = 1;
+  // 默认 "100"
+  string base = 2;
+  // 可选上下限保护，如 "0.5" ~ "2.0"
+  optional string min_factor = 3;
+  optional string max_factor = 4;
+  // 均分来源与回退链，默认 school_course_term(avg) -> school_course(avg)，耗尽后直接取系数 1
+  ReferenceSpec average_source = 5;
+}
+
+message BonusTerm {
+  string term_id = 1;
+  string label = 2;
+  // kind: counted_credit_bonus（后续可扩展其他附加项）
+  string kind = 3;
+  // 如 "0.1"
+  string rate = 4;
+  optional string cap = 5;
+}
+
+message CurriculumBinding {
+  string curriculum_id = 1;
+  uint32 version = 2;
+  string sha256 = 3;
+  // strict_whitelist: true 时方案外课程不计入
+  bool strict_whitelist = 4;
+  // use_curriculum_module: true 时以培养方案模块作为基础分组源
+  bool use_curriculum_module = 5;
+}
+
+message CourseGroupOverride {
+  string course_key = 1;
+  string group_id = 2;
+}
+
+message AttemptRulesV2 {
+  // 沿用 v1 的预设展开语义，增加 retake_pass_line 与 retake=pass_line
+  string preset = 1;
+  string makeup = 2;
+  string retake = 3;
+  string improvement = 4;
+  string multiple_makeups = 5;
+  optional string pass_line_score = 6;
+}
+
+message RankingRuleSetV2 {
+  uint32 schema_version = 1; // 固定为 2
+  PeriodSelection period = 2;
+  CurriculumBinding curriculum = 3;
+  repeated CourseGroupRule group_rules = 4;
+  repeated CourseGroupPolicy group_policies = 5;
+  repeated CourseGroupOverride course_overrides = 6;
+  repeated string excluded_course_keys = 7;
+  AttemptRulesV2 attempts = 8; // 新增 retake="pass_line" 与可选 pass_line_score="60"
+  repeated ScoreMappingRule score_mappings = 9;
+  // base_aggregator: credit_weighted | equal_weighted | group_weighted
+  string base_aggregator = 10;
+  DifficultyModifierConfig difficulty = 11;
+  repeated BonusTerm bonus_terms = 12;
+  repeated CourseMatcher excluded_matchers = 13;
+  // 仅 group_weighted 可填，credit_weighted 或 equal_weighted
+  string within_group_aggregator = 14;
+}
+
+// RankingPresetV2 仅携带已发布、可供本人选择的规则快照。
+message RankingPresetV2 {
+  string preset_id = 1;
+  string label = 2;
+  RankingRuleSetV2 rules = 3;
+}
+
+// GetRankingOptionsV2Request 身份及服务端政策由平台提供，不信任客户端填写。
+message GetRankingOptionsV2Request {
+  RankingSubject subject = 1;
+  RankingPolicy policy = 2;
+  RankingScope scope = 3;
+  PeriodSelection period = 4;
+  bool auto_latest = 5;
+}
+
+message GetRankingOptionsV2Response {
+  repeated string capabilities = 1;
+  repeated RankingPresetV2 presets = 2;
+  PeriodSelection resolved_period = 3;
+  repeated TermOption terms = 4;
+  repeated RankingCourse visible_courses = 5;
+  string visible_courses_version = 6;
+  string config_version = 7;
+  string visibility_notice = 8;
+  // 仅返回人群类型和名称，不暴露未经评审的精确人数。
+  string population_kind = 9;
+  string population_label = 10;
+  // 仅返回获准且在教务侧实际就绪的参照域版本，平台不能用配置伪造。
+  map<string, string> reference_ready_versions = 11;
+}
+
+message ComputeRankingV2Request {
+  RankingSubject subject = 1;
+  RankingPolicy policy = 2;
+  RankingScope scope = 3;
+  RankingRuleSetV2 rules_v2 = 4;
+  // 两项版本均必填；范围变更、策略变更分别返回原约定冲突。
+  string confirmed_courses_version = 5;
+  string config_version = 6;
+  string operation_id = 7;
+  // 只有实际依赖的统计域才需要确认；不依赖参照的 P1a 请求不得因此读取学校批次。
+  map<string, string> confirmed_reference_versions = 8;
+  // 只由可信平台在访问权与固定引用均已核验后提供；HTTP 客户端无此字段。
+  RankingCurriculumProjectionV2 curriculum_projection = 9;
+}
+
+// RankingFormulaOperandV2 仅允许本人或已批准披露的操作数；保持精确十进制文本。
+message RankingFormulaOperandV2 {
+  string key = 1;
+  string value = 2;
+}
+
+message RankingFormulaStepV2 {
+  string stage = 1;
+  string formula_id = 2;
+  repeated RankingFormulaOperandV2 operands = 3;
+  string result = 4;
+  string rounding_residual = 5;
+  string reason = 6;
+}
+
+// RankingCourseTraceV2 仅承载本人的课程决策，不承载同组成员或其原始成绩。
+message RankingCourseTraceV2 {
+  CourseExplanation course = 1;
+  string group_id = 2;
+  string mapping_rule_id = 3;
+  string reference_scope = 4;
+  string curriculum_status = 5;
+  string difficulty_factor = 6;
+  repeated RankingFormulaStepV2 steps = 7;
+}
+
+message ComputeRankingV2Response {
+  string outcome = 1;
+  // 仅达到隐私门槛且本人有资格时返回。
+  optional uint32 rank = 2;
+  string base_score = 3;
+  string total_score = 4;
+  repeated RankingCourseTraceV2 courses = 5;
+  repeated RankingFormulaStepV2 formula_steps = 6;
+  repeated ExclusionCount exclusions = 7;
+  RankingVersions versions = 8;
+  string visible_courses_version = 9;
+  string reason = 10;
+  google.protobuf.Timestamp data_cutoff = 11;
+}
+
+// PreviewRuleMatchesRequest 只接受本人身份与已确认的课程范围、配置版本。
+message PreviewRuleMatchesRequest {
+  RankingSubject subject = 1;
+  RankingPolicy policy = 2;
+  RankingScope scope = 3;
+  RankingRuleSetV2 rules_v2 = 4;
+  string confirmed_courses_version = 5;
+  string config_version = 6;
+  // 已核验的内部快照；无能力或摘要不符时拒绝。
+  RankingCurriculumProjectionV2 curriculum_projection = 7;
+}
+
+// RankingRuleMatch 标识本人一门课的规则命中。排除仅指匹配阶段，不预判最终排名资格。
+message RankingRuleMatch {
+  string course_key = 1;
+  string course_name = 2;
+  string group_id = 3;
+  // 按考试证据顺序列出命中的映射，重复规则只记录一次。
+  repeated string mapping_rule_ids = 4;
+  // 只允许规则判定依据，不能包含成绩、同学身份或群体统计。
+  string reason = 5;
+  bool excluded = 6;
+}
+
+// PreviewRuleMatchesResponse 仅返回本人课程，不提供分数、名次、样本数或他人明细。
+message PreviewRuleMatchesResponse {
+  repeated RankingRuleMatch matches = 1;
+  string visible_courses_version = 2;
+  string config_version = 3;
+  // 实际使用的已核验方案摘要；无绑定不填。
+  string curriculum_sha256 = 4;
+  // 仅平台内部校验上下文；HTTP 外层使用另一个绑定本人、短期的随机确认凭据。
+  string curriculum_merge_context = 5;
+  repeated RankingCurriculumConflictV2 curriculum_conflicts = 6;
+}
+
+// 可信平台解析、主库核验且已授权的单人核分请求。禁止用本人排名请求代替。
+message InspectAuthorizedMemberTraceRequest {
+  string request_id = 1;
+  string class_id = 2;
+  string authorization_id = 3;
+  uint64 authorization_version = 4;
+  uint64 membership_version = 5;
+  uint64 publication_version = 6;
+  uint64 target_binding_id = 7;
+  uint64 target_binding_version = 8;
+  string template_id = 9;
+  uint64 template_version = 10;
+  string rule_digest = 11;
+  RankingSubject target = 12;
+  RankingRuleSetV2 rules_v2 = 13;
+  RankingPolicy policy = 14;
+  repeated string term_codes = 15;
+  // 仅是独立固定投影核验器的索引/凭据；未配置核验器或无法确认时拒绝。
+  string class_projection_proof = 16;
+}
+
+// 不定义名次、参评人数、分布、班级成员或他人明细。
+message InspectAuthorizedMemberTraceResponse {
+  string request_id = 1;
+  string authorization_id = 2;
+  string rule_digest = 3;
+  string view_version = 4;
+  uint64 membership_version = 5;
+  uint64 authorization_version = 6;
+  string base_score = 7;
+  string total_score = 8;
+  repeated RankingCourseTraceV2 courses = 9;
+  repeated RankingFormulaStepV2 formula_steps = 10;
+  uint64 publication_version = 11;
+  string class_id = 12;
+}
+
+// RankingCurriculumProjectionV2 仅用于平台到教务的 mTLS 内部请求，不是客户端规则字段。
+// 规范化正文必须与已审批课程方案摘要完全匹配。
+message RankingCurriculumProjectionV2 {
+  string curriculum_id = 1;
+  uint32 version = 2;
+  string sha256 = 3;
+  bytes canonical_json = 4;
+  // 内部受限的逐人确认；平台和教务重新核验固定方案、归属和冲突。
+  bytes merge_receipts_json = 5;
+}
+
+// 内部固定班级投影专属账号使用；严禁暴露给 HTTP 客户端。无成绩载体。
+message RankingClassProjectionMember {
+  string student_no = 1;
+  uint64 binding_id = 2;
+  uint64 binding_version = 3;
+  // 独立可信投影记录；不能从客户端或本次请求自报。
+  string role = 4;
+  uint64 role_version = 5;
+}
+
+message ApplyRankingClassSnapshotRequest {
+  string class_id = 1;
+  uint64 membership_version = 2;
+  string provider = 3;
+  string education_level = 4;
+  bool closed = 5;
+  repeated RankingClassProjectionMember members = 6;
+  uint64 publication_version = 7;
+  string template_id = 8;
+  uint64 template_version = 9;
+  string rule_digest = 10;
+  string effective_rule_digest = 11;
+  string policy_digest = 12;
+  repeated string term_codes = 13;
+  repeated string known_types = 14;
+}
+
+message ApplyRankingClassSnapshotResponse {
+  string class_id = 1;
+  uint64 membership_version = 2;
+  string projection_proof = 3;
+}
+
+// 本人存在多条等价修读的冲突；不携带他人或其分数。
+message RankingCurriculumConflictV2 {
+  string target_code = 1;
+  repeated string course_keys = 2;
+}
+
+// 固定班级正式计算上下文，仅可信平台后端内部使用；不接受客户端名单或自改规则。
+message ClassRankingContext {
+  string class_id = 1;
+  uint64 membership_version = 2;
+  uint64 publication_version = 3;
+  string class_projection_proof = 4;
+  string template_id = 5;
+  uint64 template_version = 6;
+  string rule_digest = 7;
+  RankingSubject subject = 8;
+  uint64 binding_id = 9;
+  uint64 binding_version = 10;
+  RankingRuleSetV2 rules_v2 = 11;
+  RankingPolicy policy = 12;
+  repeated RankingClassProjectionMember members = 13;
+}
+message GetCustomClassRankingOptionsRequest {
+  ClassRankingContext context = 1;
+}
+message GetCustomClassRankingOptionsResponse {
+  // 不透明确认，与本人、固定发布及当前有效档案视图绑定。
+  string confirmation_version = 1;
+}
+message ComputeCustomClassRankingRequest {
+  ClassRankingContext context = 1;
+  string confirmation_version = 2;
+}
+
+message ComputeCustomClassRankingResponse {
+  // 同样仅本人结果；专用调用不返回精确人数或其他成员。
+  ComputeRankingV2Response result = 1;
+}
+
+
+// 仅固定班级班长/副班长可查看受门槛保护的匿名汇总。
+message GetCustomClassRankingSummaryRequest {
+  ClassRankingContext context = 1;
+  string confirmation_version = 2;
+}
+message RankingClassScoreBucket {
+  // 固定边界：lt60, 60_69, 70_79, 80_89, gte90。不接受客户端定义。
+  string key = 1;
+  uint32 count = 2;
+}
+message GetCustomClassRankingSummaryResponse {
+  string confirmation_version = 1;
+  // 无总数、均值、极值或人数不足的分桶。
+  repeated RankingClassScoreBucket buckets = 2;
 }

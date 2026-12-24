@@ -66,6 +66,10 @@ message GetArchivedTrainingPlanResponse {
   academic.provider.v1.TrainingPlan plan = 2;
   google.protobuf.Timestamp captured_at = 3;
   google.protobuf.Timestamp verified_at = 4;
+  // 已归档当前观察的稳定标识；用于受控培养方案绑定，不代表成员身份。
+  string observation_id = 5;
+  // 服务端规范化培养方案摘要；未提供时不得用于排名快照。
+  string plan_sha256 = 6;
 }
 
 message GetTrainingPlanFileRequest {

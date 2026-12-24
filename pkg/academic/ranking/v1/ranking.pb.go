@@ -184,8 +184,10 @@ type RankingPolicy struct {
 	DefaultExcludedCourseTypes []string               `protobuf:"bytes,3,rep,name=default_excluded_course_types,json=defaultExcludedCourseTypes,proto3" json:"default_excluded_course_types,omitempty"`
 	ActualMajor                *ActualMajorValidation `protobuf:"bytes,4,opt,name=actual_major,json=actualMajor,proto3" json:"actual_major,omitempty"`
 	ConfigVersion              string                 `protobuf:"bytes,5,opt,name=config_version,json=configVersion,proto3" json:"config_version,omitempty"`
-	unknownFields              protoimpl.UnknownFields
-	sizeCache                  protoimpl.SizeCache
+	// v2 后台发布的审核策略；未提供时所有参照能力关闭，禁止从客户端表单补全。
+	ReferenceAccessV2 *RankingReferenceAccessV2 `protobuf:"bytes,6,opt,name=reference_access_v2,json=referenceAccessV2,proto3" json:"reference_access_v2,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *RankingPolicy) Reset() {
@@ -253,6 +255,101 @@ func (x *RankingPolicy) GetConfigVersion() string {
 	return ""
 }
 
+func (x *RankingPolicy) GetReferenceAccessV2() *RankingReferenceAccessV2 {
+	if x != nil {
+		return x.ReferenceAccessV2
+	}
+	return nil
+}
+
+// 只受信任地随 v2 RPC 传入，不向终端透传；排名主体和人数下限沿用已有可信字段。
+type RankingReferenceAccessV2 struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PolicyVersion string                 `protobuf:"bytes,1,opt,name=policy_version,json=policyVersion,proto3" json:"policy_version,omitempty"`
+	// 仅批准的本人及固定成员/学校分区来源。跨人最高分、任意群体及用户自定义统计人群均无开放开关。
+	AllowedScopes       []string `protobuf:"bytes,2,rep,name=allowed_scopes,json=allowedScopes,proto3" json:"allowed_scopes,omitempty"`
+	AllowReferenceMean  bool     `protobuf:"varint,3,opt,name=allow_reference_mean,json=allowReferenceMean,proto3" json:"allow_reference_mean,omitempty"`
+	AllowDifficultyMean bool     `protobuf:"varint,4,opt,name=allow_difficulty_mean,json=allowDifficultyMean,proto3" json:"allow_difficulty_mean,omitempty"`
+	// 对含已批准统计期与整份规则的确定性 protobuf 作 SHA-256；不能凭预设名称放行。
+	ReviewedRuleHashes []string `protobuf:"bytes,5,rep,name=reviewed_rule_hashes,json=reviewedRuleHashes,proto3" json:"reviewed_rule_hashes,omitempty"`
+	// 独立审批的本人其余课程最高分，仅能用于映射，不扩大为跨人极值或难度来源。
+	AllowOwnMax   bool `protobuf:"varint,6,opt,name=allow_own_max,json=allowOwnMax,proto3" json:"allow_own_max,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RankingReferenceAccessV2) Reset() {
+	*x = RankingReferenceAccessV2{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RankingReferenceAccessV2) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RankingReferenceAccessV2) ProtoMessage() {}
+
+func (x *RankingReferenceAccessV2) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RankingReferenceAccessV2.ProtoReflect.Descriptor instead.
+func (*RankingReferenceAccessV2) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *RankingReferenceAccessV2) GetPolicyVersion() string {
+	if x != nil {
+		return x.PolicyVersion
+	}
+	return ""
+}
+
+func (x *RankingReferenceAccessV2) GetAllowedScopes() []string {
+	if x != nil {
+		return x.AllowedScopes
+	}
+	return nil
+}
+
+func (x *RankingReferenceAccessV2) GetAllowReferenceMean() bool {
+	if x != nil {
+		return x.AllowReferenceMean
+	}
+	return false
+}
+
+func (x *RankingReferenceAccessV2) GetAllowDifficultyMean() bool {
+	if x != nil {
+		return x.AllowDifficultyMean
+	}
+	return false
+}
+
+func (x *RankingReferenceAccessV2) GetReviewedRuleHashes() []string {
+	if x != nil {
+		return x.ReviewedRuleHashes
+	}
+	return nil
+}
+
+func (x *RankingReferenceAccessV2) GetAllowOwnMax() bool {
+	if x != nil {
+		return x.AllowOwnMax
+	}
+	return false
+}
+
 type PopulationScope struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// kind 为 enrollment 或 actual_major，成员资格由服务端解析。
@@ -263,7 +360,7 @@ type PopulationScope struct {
 
 func (x *PopulationScope) Reset() {
 	*x = PopulationScope{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[3]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -275,7 +372,7 @@ func (x *PopulationScope) String() string {
 func (*PopulationScope) ProtoMessage() {}
 
 func (x *PopulationScope) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[3]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -288,7 +385,7 @@ func (x *PopulationScope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PopulationScope.ProtoReflect.Descriptor instead.
 func (*PopulationScope) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{3}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *PopulationScope) GetKind() string {
@@ -308,7 +405,7 @@ type CourseScope struct {
 
 func (x *CourseScope) Reset() {
 	*x = CourseScope{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[4]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -320,7 +417,7 @@ func (x *CourseScope) String() string {
 func (*CourseScope) ProtoMessage() {}
 
 func (x *CourseScope) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[4]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -333,7 +430,7 @@ func (x *CourseScope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CourseScope.ProtoReflect.Descriptor instead.
 func (*CourseScope) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{4}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CourseScope) GetCourseKey() string {
@@ -363,7 +460,7 @@ type RankingScope struct {
 
 func (x *RankingScope) Reset() {
 	*x = RankingScope{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[5]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -375,7 +472,7 @@ func (x *RankingScope) String() string {
 func (*RankingScope) ProtoMessage() {}
 
 func (x *RankingScope) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[5]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -388,7 +485,7 @@ func (x *RankingScope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RankingScope.ProtoReflect.Descriptor instead.
 func (*RankingScope) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{5}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *RankingScope) GetScope() isRankingScope_Scope {
@@ -444,7 +541,7 @@ type PeriodSelection struct {
 
 func (x *PeriodSelection) Reset() {
 	*x = PeriodSelection{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[6]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -456,7 +553,7 @@ func (x *PeriodSelection) String() string {
 func (*PeriodSelection) ProtoMessage() {}
 
 func (x *PeriodSelection) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[6]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -469,7 +566,7 @@ func (x *PeriodSelection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeriodSelection.ProtoReflect.Descriptor instead.
 func (*PeriodSelection) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{6}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *PeriodSelection) GetMode() string {
@@ -511,7 +608,7 @@ type AttemptRules struct {
 
 func (x *AttemptRules) Reset() {
 	*x = AttemptRules{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[7]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -523,7 +620,7 @@ func (x *AttemptRules) String() string {
 func (*AttemptRules) ProtoMessage() {}
 
 func (x *AttemptRules) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[7]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -536,7 +633,7 @@ func (x *AttemptRules) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttemptRules.ProtoReflect.Descriptor instead.
 func (*AttemptRules) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{7}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *AttemptRules) GetPreset() string {
@@ -593,7 +690,7 @@ type CourseTypeRule struct {
 
 func (x *CourseTypeRule) Reset() {
 	*x = CourseTypeRule{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[8]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -605,7 +702,7 @@ func (x *CourseTypeRule) String() string {
 func (*CourseTypeRule) ProtoMessage() {}
 
 func (x *CourseTypeRule) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[8]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -618,7 +715,7 @@ func (x *CourseTypeRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CourseTypeRule.ProtoReflect.Descriptor instead.
 func (*CourseTypeRule) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{8}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CourseTypeRule) GetCourseType() string {
@@ -694,7 +791,7 @@ type CourseTypeOverride struct {
 
 func (x *CourseTypeOverride) Reset() {
 	*x = CourseTypeOverride{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[9]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -706,7 +803,7 @@ func (x *CourseTypeOverride) String() string {
 func (*CourseTypeOverride) ProtoMessage() {}
 
 func (x *CourseTypeOverride) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[9]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -719,7 +816,7 @@ func (x *CourseTypeOverride) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CourseTypeOverride.ProtoReflect.Descriptor instead.
 func (*CourseTypeOverride) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{9}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CourseTypeOverride) GetCourseKey() string {
@@ -746,7 +843,7 @@ type CourseTypeMerge struct {
 
 func (x *CourseTypeMerge) Reset() {
 	*x = CourseTypeMerge{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[10]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -758,7 +855,7 @@ func (x *CourseTypeMerge) String() string {
 func (*CourseTypeMerge) ProtoMessage() {}
 
 func (x *CourseTypeMerge) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[10]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -771,7 +868,7 @@ func (x *CourseTypeMerge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CourseTypeMerge.ProtoReflect.Descriptor instead.
 func (*CourseTypeMerge) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{10}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CourseTypeMerge) GetSourceTypes() []string {
@@ -813,7 +910,7 @@ type RankingRuleSet struct {
 
 func (x *RankingRuleSet) Reset() {
 	*x = RankingRuleSet{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[11]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -825,7 +922,7 @@ func (x *RankingRuleSet) String() string {
 func (*RankingRuleSet) ProtoMessage() {}
 
 func (x *RankingRuleSet) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[11]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -838,7 +935,7 @@ func (x *RankingRuleSet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RankingRuleSet.ProtoReflect.Descriptor instead.
 func (*RankingRuleSet) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{11}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RankingRuleSet) GetSchemaVersion() uint32 {
@@ -932,13 +1029,17 @@ type RankingVersions struct {
 	ConfigVersion        string                 `protobuf:"bytes,3,opt,name=config_version,json=configVersion,proto3" json:"config_version,omitempty"`
 	ProjectionGeneration string                 `protobuf:"bytes,4,opt,name=projection_generation,json=projectionGeneration,proto3" json:"projection_generation,omitempty"`
 	ViewVersion          string                 `protobuf:"bytes,5,opt,name=view_version,json=viewVersion,proto3" json:"view_version,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// 本次实际依赖的域（own/group/school）各自绑定一个不透明版本，不含统计值。
+	ReferenceVersions map[string]string `protobuf:"bytes,6,rep,name=reference_versions,json=referenceVersions,proto3" json:"reference_versions,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// 实际使用的已审批培养方案固定摘要；无方案留空。
+	CurriculumSha256 string `protobuf:"bytes,7,opt,name=curriculum_sha256,json=curriculumSha256,proto3" json:"curriculum_sha256,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *RankingVersions) Reset() {
 	*x = RankingVersions{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[12]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -950,7 +1051,7 @@ func (x *RankingVersions) String() string {
 func (*RankingVersions) ProtoMessage() {}
 
 func (x *RankingVersions) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[12]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -963,7 +1064,7 @@ func (x *RankingVersions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RankingVersions.ProtoReflect.Descriptor instead.
 func (*RankingVersions) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{12}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RankingVersions) GetSchemaVersion() uint32 {
@@ -1001,6 +1102,20 @@ func (x *RankingVersions) GetViewVersion() string {
 	return ""
 }
 
+func (x *RankingVersions) GetReferenceVersions() map[string]string {
+	if x != nil {
+		return x.ReferenceVersions
+	}
+	return nil
+}
+
+func (x *RankingVersions) GetCurriculumSha256() string {
+	if x != nil {
+		return x.CurriculumSha256
+	}
+	return ""
+}
+
 type PopulationSummary struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
@@ -1013,7 +1128,7 @@ type PopulationSummary struct {
 
 func (x *PopulationSummary) Reset() {
 	*x = PopulationSummary{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[13]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1025,7 +1140,7 @@ func (x *PopulationSummary) String() string {
 func (*PopulationSummary) ProtoMessage() {}
 
 func (x *PopulationSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[13]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1038,7 +1153,7 @@ func (x *PopulationSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PopulationSummary.ProtoReflect.Descriptor instead.
 func (*PopulationSummary) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{13}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *PopulationSummary) GetKind() string {
@@ -1084,7 +1199,7 @@ type StudentProfile struct {
 
 func (x *StudentProfile) Reset() {
 	*x = StudentProfile{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[14]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1096,7 +1211,7 @@ func (x *StudentProfile) String() string {
 func (*StudentProfile) ProtoMessage() {}
 
 func (x *StudentProfile) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[14]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1109,7 +1224,7 @@ func (x *StudentProfile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StudentProfile.ProtoReflect.Descriptor instead.
 func (*StudentProfile) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{14}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *StudentProfile) GetAvailable() bool {
@@ -1173,7 +1288,7 @@ type TermOption struct {
 
 func (x *TermOption) Reset() {
 	*x = TermOption{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[15]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1185,7 +1300,7 @@ func (x *TermOption) String() string {
 func (*TermOption) ProtoMessage() {}
 
 func (x *TermOption) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[15]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1198,7 +1313,7 @@ func (x *TermOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TermOption.ProtoReflect.Descriptor instead.
 func (*TermOption) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{15}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *TermOption) GetTermCode() string {
@@ -1241,7 +1356,7 @@ type CourseTypeOption struct {
 
 func (x *CourseTypeOption) Reset() {
 	*x = CourseTypeOption{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[16]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1253,7 +1368,7 @@ func (x *CourseTypeOption) String() string {
 func (*CourseTypeOption) ProtoMessage() {}
 
 func (x *CourseTypeOption) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[16]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1266,7 +1381,7 @@ func (x *CourseTypeOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CourseTypeOption.ProtoReflect.Descriptor instead.
 func (*CourseTypeOption) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{16}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CourseTypeOption) GetCourseType() string {
@@ -1311,7 +1426,7 @@ type RankingCourse struct {
 
 func (x *RankingCourse) Reset() {
 	*x = RankingCourse{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[17]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1323,7 +1438,7 @@ func (x *RankingCourse) String() string {
 func (*RankingCourse) ProtoMessage() {}
 
 func (x *RankingCourse) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[17]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1336,7 +1451,7 @@ func (x *RankingCourse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RankingCourse.ProtoReflect.Descriptor instead.
 func (*RankingCourse) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{17}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RankingCourse) GetCourseKey() string {
@@ -1397,7 +1512,7 @@ type GetRankingOptionsRequest struct {
 
 func (x *GetRankingOptionsRequest) Reset() {
 	*x = GetRankingOptionsRequest{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[18]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1409,7 +1524,7 @@ func (x *GetRankingOptionsRequest) String() string {
 func (*GetRankingOptionsRequest) ProtoMessage() {}
 
 func (x *GetRankingOptionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[18]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1422,7 +1537,7 @@ func (x *GetRankingOptionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRankingOptionsRequest.ProtoReflect.Descriptor instead.
 func (*GetRankingOptionsRequest) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{18}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetRankingOptionsRequest) GetSubject() *RankingSubject {
@@ -1489,7 +1604,7 @@ type GetRankingOptionsResponse struct {
 
 func (x *GetRankingOptionsResponse) Reset() {
 	*x = GetRankingOptionsResponse{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[19]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1501,7 +1616,7 @@ func (x *GetRankingOptionsResponse) String() string {
 func (*GetRankingOptionsResponse) ProtoMessage() {}
 
 func (x *GetRankingOptionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[19]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1514,7 +1629,7 @@ func (x *GetRankingOptionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRankingOptionsResponse.ProtoReflect.Descriptor instead.
 func (*GetRankingOptionsResponse) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{19}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetRankingOptionsResponse) GetPopulation() *PopulationSummary {
@@ -1608,7 +1723,7 @@ type ListRankingCoursesRequest struct {
 
 func (x *ListRankingCoursesRequest) Reset() {
 	*x = ListRankingCoursesRequest{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[20]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1620,7 +1735,7 @@ func (x *ListRankingCoursesRequest) String() string {
 func (*ListRankingCoursesRequest) ProtoMessage() {}
 
 func (x *ListRankingCoursesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[20]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1633,7 +1748,7 @@ func (x *ListRankingCoursesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRankingCoursesRequest.ProtoReflect.Descriptor instead.
 func (*ListRankingCoursesRequest) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{20}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListRankingCoursesRequest) GetSubject() *RankingSubject {
@@ -1689,7 +1804,7 @@ type ListRankingCoursesResponse struct {
 
 func (x *ListRankingCoursesResponse) Reset() {
 	*x = ListRankingCoursesResponse{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[21]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1701,7 +1816,7 @@ func (x *ListRankingCoursesResponse) String() string {
 func (*ListRankingCoursesResponse) ProtoMessage() {}
 
 func (x *ListRankingCoursesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[21]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1714,7 +1829,7 @@ func (x *ListRankingCoursesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRankingCoursesResponse.ProtoReflect.Descriptor instead.
 func (*ListRankingCoursesResponse) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{21}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListRankingCoursesResponse) GetCourses() []*RankingCourse {
@@ -1754,7 +1869,7 @@ type PrepareRankingRequest struct {
 
 func (x *PrepareRankingRequest) Reset() {
 	*x = PrepareRankingRequest{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[22]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1766,7 +1881,7 @@ func (x *PrepareRankingRequest) String() string {
 func (*PrepareRankingRequest) ProtoMessage() {}
 
 func (x *PrepareRankingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[22]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1779,7 +1894,7 @@ func (x *PrepareRankingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareRankingRequest.ProtoReflect.Descriptor instead.
 func (*PrepareRankingRequest) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{22}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *PrepareRankingRequest) GetSubject() *RankingSubject {
@@ -1837,7 +1952,7 @@ type PrepareRankingResponse struct {
 
 func (x *PrepareRankingResponse) Reset() {
 	*x = PrepareRankingResponse{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[23]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1849,7 +1964,7 @@ func (x *PrepareRankingResponse) String() string {
 func (*PrepareRankingResponse) ProtoMessage() {}
 
 func (x *PrepareRankingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[23]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1862,7 +1977,7 @@ func (x *PrepareRankingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareRankingResponse.ProtoReflect.Descriptor instead.
 func (*PrepareRankingResponse) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{23}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *PrepareRankingResponse) GetViewVersion() string {
@@ -1907,7 +2022,7 @@ type ComputeRankingRequest struct {
 
 func (x *ComputeRankingRequest) Reset() {
 	*x = ComputeRankingRequest{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[24]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1919,7 +2034,7 @@ func (x *ComputeRankingRequest) String() string {
 func (*ComputeRankingRequest) ProtoMessage() {}
 
 func (x *ComputeRankingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[24]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1932,7 +2047,7 @@ func (x *ComputeRankingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComputeRankingRequest.ProtoReflect.Descriptor instead.
 func (*ComputeRankingRequest) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{24}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ComputeRankingRequest) GetSubject() *RankingSubject {
@@ -2001,7 +2116,7 @@ type ExclusionCount struct {
 
 func (x *ExclusionCount) Reset() {
 	*x = ExclusionCount{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[25]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2013,7 +2128,7 @@ func (x *ExclusionCount) String() string {
 func (*ExclusionCount) ProtoMessage() {}
 
 func (x *ExclusionCount) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[25]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2026,7 +2141,7 @@ func (x *ExclusionCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExclusionCount.ProtoReflect.Descriptor instead.
 func (*ExclusionCount) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{25}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ExclusionCount) GetReason() string {
@@ -2069,7 +2184,7 @@ type CourseExplanation struct {
 
 func (x *CourseExplanation) Reset() {
 	*x = CourseExplanation{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[26]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2081,7 +2196,7 @@ func (x *CourseExplanation) String() string {
 func (*CourseExplanation) ProtoMessage() {}
 
 func (x *CourseExplanation) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[26]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2094,7 +2209,7 @@ func (x *CourseExplanation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CourseExplanation.ProtoReflect.Descriptor instead.
 func (*CourseExplanation) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{26}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *CourseExplanation) GetCourseKey() string {
@@ -2231,7 +2346,7 @@ type ComputeRankingResponse struct {
 
 func (x *ComputeRankingResponse) Reset() {
 	*x = ComputeRankingResponse{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[27]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2243,7 +2358,7 @@ func (x *ComputeRankingResponse) String() string {
 func (*ComputeRankingResponse) ProtoMessage() {}
 
 func (x *ComputeRankingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[27]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2256,7 +2371,7 @@ func (x *ComputeRankingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComputeRankingResponse.ProtoReflect.Descriptor instead.
 func (*ComputeRankingResponse) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{27}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ComputeRankingResponse) GetOutcome() string {
@@ -2358,7 +2473,7 @@ type ActualMajorSelection struct {
 
 func (x *ActualMajorSelection) Reset() {
 	*x = ActualMajorSelection{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[28]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2370,7 +2485,7 @@ func (x *ActualMajorSelection) String() string {
 func (*ActualMajorSelection) ProtoMessage() {}
 
 func (x *ActualMajorSelection) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[28]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2383,7 +2498,7 @@ func (x *ActualMajorSelection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActualMajorSelection.ProtoReflect.Descriptor instead.
 func (*ActualMajorSelection) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{28}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ActualMajorSelection) GetTargetGroupKey() string {
@@ -2452,7 +2567,7 @@ type ActualMajorCandidate struct {
 
 func (x *ActualMajorCandidate) Reset() {
 	*x = ActualMajorCandidate{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[29]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2464,7 +2579,7 @@ func (x *ActualMajorCandidate) String() string {
 func (*ActualMajorCandidate) ProtoMessage() {}
 
 func (x *ActualMajorCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[29]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2477,7 +2592,7 @@ func (x *ActualMajorCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActualMajorCandidate.ProtoReflect.Descriptor instead.
 func (*ActualMajorCandidate) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{29}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ActualMajorCandidate) GetGroupKey() string {
@@ -2539,7 +2654,7 @@ type GetActualMajorRequest struct {
 
 func (x *GetActualMajorRequest) Reset() {
 	*x = GetActualMajorRequest{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[30]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2551,7 +2666,7 @@ func (x *GetActualMajorRequest) String() string {
 func (*GetActualMajorRequest) ProtoMessage() {}
 
 func (x *GetActualMajorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[30]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2564,7 +2679,7 @@ func (x *GetActualMajorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetActualMajorRequest.ProtoReflect.Descriptor instead.
 func (*GetActualMajorRequest) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{30}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetActualMajorRequest) GetSubject() *RankingSubject {
@@ -2590,7 +2705,7 @@ type GetActualMajorResponse struct {
 
 func (x *GetActualMajorResponse) Reset() {
 	*x = GetActualMajorResponse{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[31]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2602,7 +2717,7 @@ func (x *GetActualMajorResponse) String() string {
 func (*GetActualMajorResponse) ProtoMessage() {}
 
 func (x *GetActualMajorResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[31]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2615,7 +2730,7 @@ func (x *GetActualMajorResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetActualMajorResponse.ProtoReflect.Descriptor instead.
 func (*GetActualMajorResponse) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{31}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetActualMajorResponse) GetSelection() *ActualMajorSelection {
@@ -2635,7 +2750,7 @@ type ListActualMajorCandidatesRequest struct {
 
 func (x *ListActualMajorCandidatesRequest) Reset() {
 	*x = ListActualMajorCandidatesRequest{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[32]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2647,7 +2762,7 @@ func (x *ListActualMajorCandidatesRequest) String() string {
 func (*ListActualMajorCandidatesRequest) ProtoMessage() {}
 
 func (x *ListActualMajorCandidatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[32]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2660,7 +2775,7 @@ func (x *ListActualMajorCandidatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListActualMajorCandidatesRequest.ProtoReflect.Descriptor instead.
 func (*ListActualMajorCandidatesRequest) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{32}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListActualMajorCandidatesRequest) GetSubject() *RankingSubject {
@@ -2686,7 +2801,7 @@ type ListActualMajorCandidatesResponse struct {
 
 func (x *ListActualMajorCandidatesResponse) Reset() {
 	*x = ListActualMajorCandidatesResponse{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[33]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2698,7 +2813,7 @@ func (x *ListActualMajorCandidatesResponse) String() string {
 func (*ListActualMajorCandidatesResponse) ProtoMessage() {}
 
 func (x *ListActualMajorCandidatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[33]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2711,7 +2826,7 @@ func (x *ListActualMajorCandidatesResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ListActualMajorCandidatesResponse.ProtoReflect.Descriptor instead.
 func (*ListActualMajorCandidatesResponse) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{33}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ListActualMajorCandidatesResponse) GetCandidates() []*ActualMajorCandidate {
@@ -2734,7 +2849,7 @@ type SaveActualMajorRequest struct {
 
 func (x *SaveActualMajorRequest) Reset() {
 	*x = SaveActualMajorRequest{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[34]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2746,7 +2861,7 @@ func (x *SaveActualMajorRequest) String() string {
 func (*SaveActualMajorRequest) ProtoMessage() {}
 
 func (x *SaveActualMajorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[34]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2759,7 +2874,7 @@ func (x *SaveActualMajorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveActualMajorRequest.ProtoReflect.Descriptor instead.
 func (*SaveActualMajorRequest) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{34}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SaveActualMajorRequest) GetSubject() *RankingSubject {
@@ -2799,7 +2914,7 @@ type SaveActualMajorResponse struct {
 
 func (x *SaveActualMajorResponse) Reset() {
 	*x = SaveActualMajorResponse{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[35]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2811,7 +2926,7 @@ func (x *SaveActualMajorResponse) String() string {
 func (*SaveActualMajorResponse) ProtoMessage() {}
 
 func (x *SaveActualMajorResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[35]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2824,7 +2939,7 @@ func (x *SaveActualMajorResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveActualMajorResponse.ProtoReflect.Descriptor instead.
 func (*SaveActualMajorResponse) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{35}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SaveActualMajorResponse) GetSelection() *ActualMajorSelection {
@@ -2844,7 +2959,7 @@ type RebuildProjectionRequest struct {
 
 func (x *RebuildProjectionRequest) Reset() {
 	*x = RebuildProjectionRequest{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[36]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2856,7 +2971,7 @@ func (x *RebuildProjectionRequest) String() string {
 func (*RebuildProjectionRequest) ProtoMessage() {}
 
 func (x *RebuildProjectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[36]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2869,7 +2984,7 @@ func (x *RebuildProjectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RebuildProjectionRequest.ProtoReflect.Descriptor instead.
 func (*RebuildProjectionRequest) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{36}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *RebuildProjectionRequest) GetRequestId() string {
@@ -2889,7 +3004,7 @@ type RebuildProjectionResponse struct {
 
 func (x *RebuildProjectionResponse) Reset() {
 	*x = RebuildProjectionResponse{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[37]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2901,7 +3016,7 @@ func (x *RebuildProjectionResponse) String() string {
 func (*RebuildProjectionResponse) ProtoMessage() {}
 
 func (x *RebuildProjectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[37]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2914,7 +3029,7 @@ func (x *RebuildProjectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RebuildProjectionResponse.ProtoReflect.Descriptor instead.
 func (*RebuildProjectionResponse) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{37}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RebuildProjectionResponse) GetRunId() string {
@@ -2929,6 +3044,3273 @@ func (x *RebuildProjectionResponse) GetStatus() string {
 		return x.Status
 	}
 	return ""
+}
+
+// 下列 v2 规则载体单独使用，不改变任何 v1 消息的语义。
+type CourseMatcher struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MatchAny      []*MatchCondition      `protobuf:"bytes,1,rep,name=match_any,json=matchAny,proto3" json:"match_any,omitempty"`
+	ExcludeAny    []*MatchCondition      `protobuf:"bytes,2,rep,name=exclude_any,json=excludeAny,proto3" json:"exclude_any,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CourseMatcher) Reset() {
+	*x = CourseMatcher{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CourseMatcher) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CourseMatcher) ProtoMessage() {}
+
+func (x *CourseMatcher) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CourseMatcher.ProtoReflect.Descriptor instead.
+func (*CourseMatcher) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *CourseMatcher) GetMatchAny() []*MatchCondition {
+	if x != nil {
+		return x.MatchAny
+	}
+	return nil
+}
+
+func (x *CourseMatcher) GetExcludeAny() []*MatchCondition {
+	if x != nil {
+		return x.ExcludeAny
+	}
+	return nil
+}
+
+type MatchCondition struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// field: course_code | course_name | raw_type | curriculum_module | term_code
+	Field string `protobuf:"bytes,1,opt,name=field,proto3" json:"field,omitempty"`
+	// op: exact | prefix | contains
+	Op            string   `protobuf:"bytes,2,opt,name=op,proto3" json:"op,omitempty"`
+	Values        []string `protobuf:"bytes,3,rep,name=values,proto3" json:"values,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MatchCondition) Reset() {
+	*x = MatchCondition{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MatchCondition) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MatchCondition) ProtoMessage() {}
+
+func (x *MatchCondition) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MatchCondition.ProtoReflect.Descriptor instead.
+func (*MatchCondition) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *MatchCondition) GetField() string {
+	if x != nil {
+		return x.Field
+	}
+	return ""
+}
+
+func (x *MatchCondition) GetOp() string {
+	if x != nil {
+		return x.Op
+	}
+	return ""
+}
+
+func (x *MatchCondition) GetValues() []string {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
+type CourseGroupRule struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GroupId       string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Matcher       *CourseMatcher         `protobuf:"bytes,3,opt,name=matcher,proto3" json:"matcher,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CourseGroupRule) Reset() {
+	*x = CourseGroupRule{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CourseGroupRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CourseGroupRule) ProtoMessage() {}
+
+func (x *CourseGroupRule) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CourseGroupRule.ProtoReflect.Descriptor instead.
+func (*CourseGroupRule) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *CourseGroupRule) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *CourseGroupRule) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CourseGroupRule) GetMatcher() *CourseMatcher {
+	if x != nil {
+		return x.Matcher
+	}
+	return nil
+}
+
+type CourseGroupPolicy struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	GroupId string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	Enabled bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// selection: all | highest | earliest
+	Selection   string  `protobuf:"bytes,3,opt,name=selection,proto3" json:"selection,omitempty"`
+	CreditLimit *string `protobuf:"bytes,4,opt,name=credit_limit,json=creditLimit,proto3,oneof" json:"credit_limit,omitempty"`
+	// boundary: partial | whole
+	Boundary          string  `protobuf:"bytes,5,opt,name=boundary,proto3" json:"boundary,omitempty"`
+	MaxCourses        *uint32 `protobuf:"varint,6,opt,name=max_courses,json=maxCourses,proto3,oneof" json:"max_courses,omitempty"`
+	MinCourses        *uint32 `protobuf:"varint,7,opt,name=min_courses,json=minCourses,proto3,oneof" json:"min_courses,omitempty"`
+	Weight            string  `protobuf:"bytes,8,opt,name=weight,proto3" json:"weight,omitempty"`
+	ContributionLimit *string `protobuf:"bytes,9,opt,name=contribution_limit,json=contributionLimit,proto3,oneof" json:"contribution_limit,omitempty"`
+	DifficultyExempt  bool    `protobuf:"varint,10,opt,name=difficulty_exempt,json=difficultyExempt,proto3" json:"difficulty_exempt,omitempty"`
+	// 默认 true；为 false 时该组不计入有效学分奖励基数
+	BonusEligible *bool `protobuf:"varint,11,opt,name=bonus_eligible,json=bonusEligible,proto3,oneof" json:"bonus_eligible,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CourseGroupPolicy) Reset() {
+	*x = CourseGroupPolicy{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CourseGroupPolicy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CourseGroupPolicy) ProtoMessage() {}
+
+func (x *CourseGroupPolicy) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CourseGroupPolicy.ProtoReflect.Descriptor instead.
+func (*CourseGroupPolicy) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *CourseGroupPolicy) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *CourseGroupPolicy) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *CourseGroupPolicy) GetSelection() string {
+	if x != nil {
+		return x.Selection
+	}
+	return ""
+}
+
+func (x *CourseGroupPolicy) GetCreditLimit() string {
+	if x != nil && x.CreditLimit != nil {
+		return *x.CreditLimit
+	}
+	return ""
+}
+
+func (x *CourseGroupPolicy) GetBoundary() string {
+	if x != nil {
+		return x.Boundary
+	}
+	return ""
+}
+
+func (x *CourseGroupPolicy) GetMaxCourses() uint32 {
+	if x != nil && x.MaxCourses != nil {
+		return *x.MaxCourses
+	}
+	return 0
+}
+
+func (x *CourseGroupPolicy) GetMinCourses() uint32 {
+	if x != nil && x.MinCourses != nil {
+		return *x.MinCourses
+	}
+	return 0
+}
+
+func (x *CourseGroupPolicy) GetWeight() string {
+	if x != nil {
+		return x.Weight
+	}
+	return ""
+}
+
+func (x *CourseGroupPolicy) GetContributionLimit() string {
+	if x != nil && x.ContributionLimit != nil {
+		return *x.ContributionLimit
+	}
+	return ""
+}
+
+func (x *CourseGroupPolicy) GetDifficultyExempt() bool {
+	if x != nil {
+		return x.DifficultyExempt
+	}
+	return false
+}
+
+func (x *CourseGroupPolicy) GetBonusEligible() bool {
+	if x != nil && x.BonusEligible != nil {
+		return *x.BonusEligible
+	}
+	return false
+}
+
+type ReferenceSpec struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// scope: own_courses | group_course_term | group_course | group_all
+	//
+	//	| school_course_term | school_course | school_all
+	Scope string `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
+	// stat: avg | max
+	Stat string `protobuf:"bytes,2,opt,name=stat,proto3" json:"stat,omitempty"`
+	// 样本不足或缺失时的确定性降级（可嵌套，最大深度 4）
+	Fallback      *ScoreValueResolver `protobuf:"bytes,3,opt,name=fallback,proto3" json:"fallback,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReferenceSpec) Reset() {
+	*x = ReferenceSpec{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReferenceSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReferenceSpec) ProtoMessage() {}
+
+func (x *ReferenceSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReferenceSpec.ProtoReflect.Descriptor instead.
+func (*ReferenceSpec) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *ReferenceSpec) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *ReferenceSpec) GetStat() string {
+	if x != nil {
+		return x.Stat
+	}
+	return ""
+}
+
+func (x *ReferenceSpec) GetFallback() *ScoreValueResolver {
+	if x != nil {
+		return x.Fallback
+	}
+	return nil
+}
+
+type ScoreValueResolver struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// kind: ignore | fixed | clamp | reference
+	Kind          string         `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	FixedValue    *string        `protobuf:"bytes,2,opt,name=fixed_value,json=fixedValue,proto3,oneof" json:"fixed_value,omitempty"`
+	ClampMin      *string        `protobuf:"bytes,3,opt,name=clamp_min,json=clampMin,proto3,oneof" json:"clamp_min,omitempty"`
+	ClampMax      *string        `protobuf:"bytes,4,opt,name=clamp_max,json=clampMax,proto3,oneof" json:"clamp_max,omitempty"`
+	Reference     *ReferenceSpec `protobuf:"bytes,5,opt,name=reference,proto3" json:"reference,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScoreValueResolver) Reset() {
+	*x = ScoreValueResolver{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScoreValueResolver) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScoreValueResolver) ProtoMessage() {}
+
+func (x *ScoreValueResolver) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScoreValueResolver.ProtoReflect.Descriptor instead.
+func (*ScoreValueResolver) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *ScoreValueResolver) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ScoreValueResolver) GetFixedValue() string {
+	if x != nil && x.FixedValue != nil {
+		return *x.FixedValue
+	}
+	return ""
+}
+
+func (x *ScoreValueResolver) GetClampMin() string {
+	if x != nil && x.ClampMin != nil {
+		return *x.ClampMin
+	}
+	return ""
+}
+
+func (x *ScoreValueResolver) GetClampMax() string {
+	if x != nil && x.ClampMax != nil {
+		return *x.ClampMax
+	}
+	return ""
+}
+
+func (x *ScoreValueResolver) GetReference() *ReferenceSpec {
+	if x != nil {
+		return x.Reference
+	}
+	return nil
+}
+
+type ScoreMappingRule struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RuleId        string                 `protobuf:"bytes,1,opt,name=rule_id,json=ruleId,proto3" json:"rule_id,omitempty"`
+	Label         string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	RawTextIn     []string               `protobuf:"bytes,3,rep,name=raw_text_in,json=rawTextIn,proto3" json:"raw_text_in,omitempty"`
+	NumericMin    *string                `protobuf:"bytes,4,opt,name=numeric_min,json=numericMin,proto3,oneof" json:"numeric_min,omitempty"`
+	NumericMax    *string                `protobuf:"bytes,5,opt,name=numeric_max,json=numericMax,proto3,oneof" json:"numeric_max,omitempty"`
+	CourseMatcher *CourseMatcher         `protobuf:"bytes,6,opt,name=course_matcher,json=courseMatcher,proto3" json:"course_matcher,omitempty"`
+	CourseGroupIn []string               `protobuf:"bytes,7,rep,name=course_group_in,json=courseGroupIn,proto3" json:"course_group_in,omitempty"`
+	Resolve       *ScoreValueResolver    `protobuf:"bytes,8,opt,name=resolve,proto3" json:"resolve,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScoreMappingRule) Reset() {
+	*x = ScoreMappingRule{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScoreMappingRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScoreMappingRule) ProtoMessage() {}
+
+func (x *ScoreMappingRule) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScoreMappingRule.ProtoReflect.Descriptor instead.
+func (*ScoreMappingRule) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *ScoreMappingRule) GetRuleId() string {
+	if x != nil {
+		return x.RuleId
+	}
+	return ""
+}
+
+func (x *ScoreMappingRule) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *ScoreMappingRule) GetRawTextIn() []string {
+	if x != nil {
+		return x.RawTextIn
+	}
+	return nil
+}
+
+func (x *ScoreMappingRule) GetNumericMin() string {
+	if x != nil && x.NumericMin != nil {
+		return *x.NumericMin
+	}
+	return ""
+}
+
+func (x *ScoreMappingRule) GetNumericMax() string {
+	if x != nil && x.NumericMax != nil {
+		return *x.NumericMax
+	}
+	return ""
+}
+
+func (x *ScoreMappingRule) GetCourseMatcher() *CourseMatcher {
+	if x != nil {
+		return x.CourseMatcher
+	}
+	return nil
+}
+
+func (x *ScoreMappingRule) GetCourseGroupIn() []string {
+	if x != nil {
+		return x.CourseGroupIn
+	}
+	return nil
+}
+
+func (x *ScoreMappingRule) GetResolve() *ScoreValueResolver {
+	if x != nil {
+		return x.Resolve
+	}
+	return nil
+}
+
+type DifficultyModifierConfig struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Enabled bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// 默认 "100"
+	Base string `protobuf:"bytes,2,opt,name=base,proto3" json:"base,omitempty"`
+	// 可选上下限保护，如 "0.5" ~ "2.0"
+	MinFactor *string `protobuf:"bytes,3,opt,name=min_factor,json=minFactor,proto3,oneof" json:"min_factor,omitempty"`
+	MaxFactor *string `protobuf:"bytes,4,opt,name=max_factor,json=maxFactor,proto3,oneof" json:"max_factor,omitempty"`
+	// 均分来源与回退链，默认 school_course_term(avg) -> school_course(avg)，耗尽后直接取系数 1
+	AverageSource *ReferenceSpec `protobuf:"bytes,5,opt,name=average_source,json=averageSource,proto3" json:"average_source,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DifficultyModifierConfig) Reset() {
+	*x = DifficultyModifierConfig{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DifficultyModifierConfig) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DifficultyModifierConfig) ProtoMessage() {}
+
+func (x *DifficultyModifierConfig) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DifficultyModifierConfig.ProtoReflect.Descriptor instead.
+func (*DifficultyModifierConfig) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *DifficultyModifierConfig) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *DifficultyModifierConfig) GetBase() string {
+	if x != nil {
+		return x.Base
+	}
+	return ""
+}
+
+func (x *DifficultyModifierConfig) GetMinFactor() string {
+	if x != nil && x.MinFactor != nil {
+		return *x.MinFactor
+	}
+	return ""
+}
+
+func (x *DifficultyModifierConfig) GetMaxFactor() string {
+	if x != nil && x.MaxFactor != nil {
+		return *x.MaxFactor
+	}
+	return ""
+}
+
+func (x *DifficultyModifierConfig) GetAverageSource() *ReferenceSpec {
+	if x != nil {
+		return x.AverageSource
+	}
+	return nil
+}
+
+type BonusTerm struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	TermId string                 `protobuf:"bytes,1,opt,name=term_id,json=termId,proto3" json:"term_id,omitempty"`
+	Label  string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	// kind: counted_credit_bonus（后续可扩展其他附加项）
+	Kind string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	// 如 "0.1"
+	Rate          string  `protobuf:"bytes,4,opt,name=rate,proto3" json:"rate,omitempty"`
+	Cap           *string `protobuf:"bytes,5,opt,name=cap,proto3,oneof" json:"cap,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BonusTerm) Reset() {
+	*x = BonusTerm{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BonusTerm) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BonusTerm) ProtoMessage() {}
+
+func (x *BonusTerm) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BonusTerm.ProtoReflect.Descriptor instead.
+func (*BonusTerm) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *BonusTerm) GetTermId() string {
+	if x != nil {
+		return x.TermId
+	}
+	return ""
+}
+
+func (x *BonusTerm) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *BonusTerm) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *BonusTerm) GetRate() string {
+	if x != nil {
+		return x.Rate
+	}
+	return ""
+}
+
+func (x *BonusTerm) GetCap() string {
+	if x != nil && x.Cap != nil {
+		return *x.Cap
+	}
+	return ""
+}
+
+type CurriculumBinding struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	CurriculumId string                 `protobuf:"bytes,1,opt,name=curriculum_id,json=curriculumId,proto3" json:"curriculum_id,omitempty"`
+	Version      uint32                 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	Sha256       string                 `protobuf:"bytes,3,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	// strict_whitelist: true 时方案外课程不计入
+	StrictWhitelist bool `protobuf:"varint,4,opt,name=strict_whitelist,json=strictWhitelist,proto3" json:"strict_whitelist,omitempty"`
+	// use_curriculum_module: true 时以培养方案模块作为基础分组源
+	UseCurriculumModule bool `protobuf:"varint,5,opt,name=use_curriculum_module,json=useCurriculumModule,proto3" json:"use_curriculum_module,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *CurriculumBinding) Reset() {
+	*x = CurriculumBinding{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CurriculumBinding) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CurriculumBinding) ProtoMessage() {}
+
+func (x *CurriculumBinding) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CurriculumBinding.ProtoReflect.Descriptor instead.
+func (*CurriculumBinding) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *CurriculumBinding) GetCurriculumId() string {
+	if x != nil {
+		return x.CurriculumId
+	}
+	return ""
+}
+
+func (x *CurriculumBinding) GetVersion() uint32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *CurriculumBinding) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+func (x *CurriculumBinding) GetStrictWhitelist() bool {
+	if x != nil {
+		return x.StrictWhitelist
+	}
+	return false
+}
+
+func (x *CurriculumBinding) GetUseCurriculumModule() bool {
+	if x != nil {
+		return x.UseCurriculumModule
+	}
+	return false
+}
+
+type CourseGroupOverride struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CourseKey     string                 `protobuf:"bytes,1,opt,name=course_key,json=courseKey,proto3" json:"course_key,omitempty"`
+	GroupId       string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CourseGroupOverride) Reset() {
+	*x = CourseGroupOverride{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CourseGroupOverride) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CourseGroupOverride) ProtoMessage() {}
+
+func (x *CourseGroupOverride) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CourseGroupOverride.ProtoReflect.Descriptor instead.
+func (*CourseGroupOverride) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *CourseGroupOverride) GetCourseKey() string {
+	if x != nil {
+		return x.CourseKey
+	}
+	return ""
+}
+
+func (x *CourseGroupOverride) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+type AttemptRulesV2 struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 沿用 v1 的预设展开语义，增加 retake_pass_line 与 retake=pass_line
+	Preset          string  `protobuf:"bytes,1,opt,name=preset,proto3" json:"preset,omitempty"`
+	Makeup          string  `protobuf:"bytes,2,opt,name=makeup,proto3" json:"makeup,omitempty"`
+	Retake          string  `protobuf:"bytes,3,opt,name=retake,proto3" json:"retake,omitempty"`
+	Improvement     string  `protobuf:"bytes,4,opt,name=improvement,proto3" json:"improvement,omitempty"`
+	MultipleMakeups string  `protobuf:"bytes,5,opt,name=multiple_makeups,json=multipleMakeups,proto3" json:"multiple_makeups,omitempty"`
+	PassLineScore   *string `protobuf:"bytes,6,opt,name=pass_line_score,json=passLineScore,proto3,oneof" json:"pass_line_score,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *AttemptRulesV2) Reset() {
+	*x = AttemptRulesV2{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AttemptRulesV2) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AttemptRulesV2) ProtoMessage() {}
+
+func (x *AttemptRulesV2) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AttemptRulesV2.ProtoReflect.Descriptor instead.
+func (*AttemptRulesV2) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *AttemptRulesV2) GetPreset() string {
+	if x != nil {
+		return x.Preset
+	}
+	return ""
+}
+
+func (x *AttemptRulesV2) GetMakeup() string {
+	if x != nil {
+		return x.Makeup
+	}
+	return ""
+}
+
+func (x *AttemptRulesV2) GetRetake() string {
+	if x != nil {
+		return x.Retake
+	}
+	return ""
+}
+
+func (x *AttemptRulesV2) GetImprovement() string {
+	if x != nil {
+		return x.Improvement
+	}
+	return ""
+}
+
+func (x *AttemptRulesV2) GetMultipleMakeups() string {
+	if x != nil {
+		return x.MultipleMakeups
+	}
+	return ""
+}
+
+func (x *AttemptRulesV2) GetPassLineScore() string {
+	if x != nil && x.PassLineScore != nil {
+		return *x.PassLineScore
+	}
+	return ""
+}
+
+type RankingRuleSetV2 struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	SchemaVersion      uint32                 `protobuf:"varint,1,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"` // 固定为 2
+	Period             *PeriodSelection       `protobuf:"bytes,2,opt,name=period,proto3" json:"period,omitempty"`
+	Curriculum         *CurriculumBinding     `protobuf:"bytes,3,opt,name=curriculum,proto3" json:"curriculum,omitempty"`
+	GroupRules         []*CourseGroupRule     `protobuf:"bytes,4,rep,name=group_rules,json=groupRules,proto3" json:"group_rules,omitempty"`
+	GroupPolicies      []*CourseGroupPolicy   `protobuf:"bytes,5,rep,name=group_policies,json=groupPolicies,proto3" json:"group_policies,omitempty"`
+	CourseOverrides    []*CourseGroupOverride `protobuf:"bytes,6,rep,name=course_overrides,json=courseOverrides,proto3" json:"course_overrides,omitempty"`
+	ExcludedCourseKeys []string               `protobuf:"bytes,7,rep,name=excluded_course_keys,json=excludedCourseKeys,proto3" json:"excluded_course_keys,omitempty"`
+	Attempts           *AttemptRulesV2        `protobuf:"bytes,8,opt,name=attempts,proto3" json:"attempts,omitempty"` // 新增 retake="pass_line" 与可选 pass_line_score="60"
+	ScoreMappings      []*ScoreMappingRule    `protobuf:"bytes,9,rep,name=score_mappings,json=scoreMappings,proto3" json:"score_mappings,omitempty"`
+	// base_aggregator: credit_weighted | equal_weighted | group_weighted
+	BaseAggregator   string                    `protobuf:"bytes,10,opt,name=base_aggregator,json=baseAggregator,proto3" json:"base_aggregator,omitempty"`
+	Difficulty       *DifficultyModifierConfig `protobuf:"bytes,11,opt,name=difficulty,proto3" json:"difficulty,omitempty"`
+	BonusTerms       []*BonusTerm              `protobuf:"bytes,12,rep,name=bonus_terms,json=bonusTerms,proto3" json:"bonus_terms,omitempty"`
+	ExcludedMatchers []*CourseMatcher          `protobuf:"bytes,13,rep,name=excluded_matchers,json=excludedMatchers,proto3" json:"excluded_matchers,omitempty"`
+	// 仅 group_weighted 可填，credit_weighted 或 equal_weighted
+	WithinGroupAggregator string `protobuf:"bytes,14,opt,name=within_group_aggregator,json=withinGroupAggregator,proto3" json:"within_group_aggregator,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *RankingRuleSetV2) Reset() {
+	*x = RankingRuleSetV2{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RankingRuleSetV2) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RankingRuleSetV2) ProtoMessage() {}
+
+func (x *RankingRuleSetV2) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RankingRuleSetV2.ProtoReflect.Descriptor instead.
+func (*RankingRuleSetV2) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *RankingRuleSetV2) GetSchemaVersion() uint32 {
+	if x != nil {
+		return x.SchemaVersion
+	}
+	return 0
+}
+
+func (x *RankingRuleSetV2) GetPeriod() *PeriodSelection {
+	if x != nil {
+		return x.Period
+	}
+	return nil
+}
+
+func (x *RankingRuleSetV2) GetCurriculum() *CurriculumBinding {
+	if x != nil {
+		return x.Curriculum
+	}
+	return nil
+}
+
+func (x *RankingRuleSetV2) GetGroupRules() []*CourseGroupRule {
+	if x != nil {
+		return x.GroupRules
+	}
+	return nil
+}
+
+func (x *RankingRuleSetV2) GetGroupPolicies() []*CourseGroupPolicy {
+	if x != nil {
+		return x.GroupPolicies
+	}
+	return nil
+}
+
+func (x *RankingRuleSetV2) GetCourseOverrides() []*CourseGroupOverride {
+	if x != nil {
+		return x.CourseOverrides
+	}
+	return nil
+}
+
+func (x *RankingRuleSetV2) GetExcludedCourseKeys() []string {
+	if x != nil {
+		return x.ExcludedCourseKeys
+	}
+	return nil
+}
+
+func (x *RankingRuleSetV2) GetAttempts() *AttemptRulesV2 {
+	if x != nil {
+		return x.Attempts
+	}
+	return nil
+}
+
+func (x *RankingRuleSetV2) GetScoreMappings() []*ScoreMappingRule {
+	if x != nil {
+		return x.ScoreMappings
+	}
+	return nil
+}
+
+func (x *RankingRuleSetV2) GetBaseAggregator() string {
+	if x != nil {
+		return x.BaseAggregator
+	}
+	return ""
+}
+
+func (x *RankingRuleSetV2) GetDifficulty() *DifficultyModifierConfig {
+	if x != nil {
+		return x.Difficulty
+	}
+	return nil
+}
+
+func (x *RankingRuleSetV2) GetBonusTerms() []*BonusTerm {
+	if x != nil {
+		return x.BonusTerms
+	}
+	return nil
+}
+
+func (x *RankingRuleSetV2) GetExcludedMatchers() []*CourseMatcher {
+	if x != nil {
+		return x.ExcludedMatchers
+	}
+	return nil
+}
+
+func (x *RankingRuleSetV2) GetWithinGroupAggregator() string {
+	if x != nil {
+		return x.WithinGroupAggregator
+	}
+	return ""
+}
+
+// RankingPresetV2 仅携带已发布、可供本人选择的规则快照。
+type RankingPresetV2 struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PresetId      string                 `protobuf:"bytes,1,opt,name=preset_id,json=presetId,proto3" json:"preset_id,omitempty"`
+	Label         string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	Rules         *RankingRuleSetV2      `protobuf:"bytes,3,opt,name=rules,proto3" json:"rules,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RankingPresetV2) Reset() {
+	*x = RankingPresetV2{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RankingPresetV2) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RankingPresetV2) ProtoMessage() {}
+
+func (x *RankingPresetV2) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RankingPresetV2.ProtoReflect.Descriptor instead.
+func (*RankingPresetV2) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *RankingPresetV2) GetPresetId() string {
+	if x != nil {
+		return x.PresetId
+	}
+	return ""
+}
+
+func (x *RankingPresetV2) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *RankingPresetV2) GetRules() *RankingRuleSetV2 {
+	if x != nil {
+		return x.Rules
+	}
+	return nil
+}
+
+// GetRankingOptionsV2Request 身份及服务端政策由平台提供，不信任客户端填写。
+type GetRankingOptionsV2Request struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Subject       *RankingSubject        `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
+	Policy        *RankingPolicy         `protobuf:"bytes,2,opt,name=policy,proto3" json:"policy,omitempty"`
+	Scope         *RankingScope          `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
+	Period        *PeriodSelection       `protobuf:"bytes,4,opt,name=period,proto3" json:"period,omitempty"`
+	AutoLatest    bool                   `protobuf:"varint,5,opt,name=auto_latest,json=autoLatest,proto3" json:"auto_latest,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRankingOptionsV2Request) Reset() {
+	*x = GetRankingOptionsV2Request{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRankingOptionsV2Request) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRankingOptionsV2Request) ProtoMessage() {}
+
+func (x *GetRankingOptionsV2Request) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRankingOptionsV2Request.ProtoReflect.Descriptor instead.
+func (*GetRankingOptionsV2Request) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *GetRankingOptionsV2Request) GetSubject() *RankingSubject {
+	if x != nil {
+		return x.Subject
+	}
+	return nil
+}
+
+func (x *GetRankingOptionsV2Request) GetPolicy() *RankingPolicy {
+	if x != nil {
+		return x.Policy
+	}
+	return nil
+}
+
+func (x *GetRankingOptionsV2Request) GetScope() *RankingScope {
+	if x != nil {
+		return x.Scope
+	}
+	return nil
+}
+
+func (x *GetRankingOptionsV2Request) GetPeriod() *PeriodSelection {
+	if x != nil {
+		return x.Period
+	}
+	return nil
+}
+
+func (x *GetRankingOptionsV2Request) GetAutoLatest() bool {
+	if x != nil {
+		return x.AutoLatest
+	}
+	return false
+}
+
+type GetRankingOptionsV2Response struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	Capabilities          []string               `protobuf:"bytes,1,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
+	Presets               []*RankingPresetV2     `protobuf:"bytes,2,rep,name=presets,proto3" json:"presets,omitempty"`
+	ResolvedPeriod        *PeriodSelection       `protobuf:"bytes,3,opt,name=resolved_period,json=resolvedPeriod,proto3" json:"resolved_period,omitempty"`
+	Terms                 []*TermOption          `protobuf:"bytes,4,rep,name=terms,proto3" json:"terms,omitempty"`
+	VisibleCourses        []*RankingCourse       `protobuf:"bytes,5,rep,name=visible_courses,json=visibleCourses,proto3" json:"visible_courses,omitempty"`
+	VisibleCoursesVersion string                 `protobuf:"bytes,6,opt,name=visible_courses_version,json=visibleCoursesVersion,proto3" json:"visible_courses_version,omitempty"`
+	ConfigVersion         string                 `protobuf:"bytes,7,opt,name=config_version,json=configVersion,proto3" json:"config_version,omitempty"`
+	VisibilityNotice      string                 `protobuf:"bytes,8,opt,name=visibility_notice,json=visibilityNotice,proto3" json:"visibility_notice,omitempty"`
+	// 仅返回人群类型和名称，不暴露未经评审的精确人数。
+	PopulationKind  string `protobuf:"bytes,9,opt,name=population_kind,json=populationKind,proto3" json:"population_kind,omitempty"`
+	PopulationLabel string `protobuf:"bytes,10,opt,name=population_label,json=populationLabel,proto3" json:"population_label,omitempty"`
+	// 仅返回获准且在教务侧实际就绪的参照域版本，平台不能用配置伪造。
+	ReferenceReadyVersions map[string]string `protobuf:"bytes,11,rep,name=reference_ready_versions,json=referenceReadyVersions,proto3" json:"reference_ready_versions,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *GetRankingOptionsV2Response) Reset() {
+	*x = GetRankingOptionsV2Response{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRankingOptionsV2Response) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRankingOptionsV2Response) ProtoMessage() {}
+
+func (x *GetRankingOptionsV2Response) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRankingOptionsV2Response.ProtoReflect.Descriptor instead.
+func (*GetRankingOptionsV2Response) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *GetRankingOptionsV2Response) GetCapabilities() []string {
+	if x != nil {
+		return x.Capabilities
+	}
+	return nil
+}
+
+func (x *GetRankingOptionsV2Response) GetPresets() []*RankingPresetV2 {
+	if x != nil {
+		return x.Presets
+	}
+	return nil
+}
+
+func (x *GetRankingOptionsV2Response) GetResolvedPeriod() *PeriodSelection {
+	if x != nil {
+		return x.ResolvedPeriod
+	}
+	return nil
+}
+
+func (x *GetRankingOptionsV2Response) GetTerms() []*TermOption {
+	if x != nil {
+		return x.Terms
+	}
+	return nil
+}
+
+func (x *GetRankingOptionsV2Response) GetVisibleCourses() []*RankingCourse {
+	if x != nil {
+		return x.VisibleCourses
+	}
+	return nil
+}
+
+func (x *GetRankingOptionsV2Response) GetVisibleCoursesVersion() string {
+	if x != nil {
+		return x.VisibleCoursesVersion
+	}
+	return ""
+}
+
+func (x *GetRankingOptionsV2Response) GetConfigVersion() string {
+	if x != nil {
+		return x.ConfigVersion
+	}
+	return ""
+}
+
+func (x *GetRankingOptionsV2Response) GetVisibilityNotice() string {
+	if x != nil {
+		return x.VisibilityNotice
+	}
+	return ""
+}
+
+func (x *GetRankingOptionsV2Response) GetPopulationKind() string {
+	if x != nil {
+		return x.PopulationKind
+	}
+	return ""
+}
+
+func (x *GetRankingOptionsV2Response) GetPopulationLabel() string {
+	if x != nil {
+		return x.PopulationLabel
+	}
+	return ""
+}
+
+func (x *GetRankingOptionsV2Response) GetReferenceReadyVersions() map[string]string {
+	if x != nil {
+		return x.ReferenceReadyVersions
+	}
+	return nil
+}
+
+type ComputeRankingV2Request struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Subject *RankingSubject        `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
+	Policy  *RankingPolicy         `protobuf:"bytes,2,opt,name=policy,proto3" json:"policy,omitempty"`
+	Scope   *RankingScope          `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
+	RulesV2 *RankingRuleSetV2      `protobuf:"bytes,4,opt,name=rules_v2,json=rulesV2,proto3" json:"rules_v2,omitempty"`
+	// 两项版本均必填；范围变更、策略变更分别返回原约定冲突。
+	ConfirmedCoursesVersion string `protobuf:"bytes,5,opt,name=confirmed_courses_version,json=confirmedCoursesVersion,proto3" json:"confirmed_courses_version,omitempty"`
+	ConfigVersion           string `protobuf:"bytes,6,opt,name=config_version,json=configVersion,proto3" json:"config_version,omitempty"`
+	OperationId             string `protobuf:"bytes,7,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	// 只有实际依赖的统计域才需要确认；不依赖参照的 P1a 请求不得因此读取学校批次。
+	ConfirmedReferenceVersions map[string]string `protobuf:"bytes,8,rep,name=confirmed_reference_versions,json=confirmedReferenceVersions,proto3" json:"confirmed_reference_versions,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// 只由可信平台在访问权与固定引用均已核验后提供；HTTP 客户端无此字段。
+	CurriculumProjection *RankingCurriculumProjectionV2 `protobuf:"bytes,9,opt,name=curriculum_projection,json=curriculumProjection,proto3" json:"curriculum_projection,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *ComputeRankingV2Request) Reset() {
+	*x = ComputeRankingV2Request{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ComputeRankingV2Request) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ComputeRankingV2Request) ProtoMessage() {}
+
+func (x *ComputeRankingV2Request) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ComputeRankingV2Request.ProtoReflect.Descriptor instead.
+func (*ComputeRankingV2Request) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *ComputeRankingV2Request) GetSubject() *RankingSubject {
+	if x != nil {
+		return x.Subject
+	}
+	return nil
+}
+
+func (x *ComputeRankingV2Request) GetPolicy() *RankingPolicy {
+	if x != nil {
+		return x.Policy
+	}
+	return nil
+}
+
+func (x *ComputeRankingV2Request) GetScope() *RankingScope {
+	if x != nil {
+		return x.Scope
+	}
+	return nil
+}
+
+func (x *ComputeRankingV2Request) GetRulesV2() *RankingRuleSetV2 {
+	if x != nil {
+		return x.RulesV2
+	}
+	return nil
+}
+
+func (x *ComputeRankingV2Request) GetConfirmedCoursesVersion() string {
+	if x != nil {
+		return x.ConfirmedCoursesVersion
+	}
+	return ""
+}
+
+func (x *ComputeRankingV2Request) GetConfigVersion() string {
+	if x != nil {
+		return x.ConfigVersion
+	}
+	return ""
+}
+
+func (x *ComputeRankingV2Request) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *ComputeRankingV2Request) GetConfirmedReferenceVersions() map[string]string {
+	if x != nil {
+		return x.ConfirmedReferenceVersions
+	}
+	return nil
+}
+
+func (x *ComputeRankingV2Request) GetCurriculumProjection() *RankingCurriculumProjectionV2 {
+	if x != nil {
+		return x.CurriculumProjection
+	}
+	return nil
+}
+
+// RankingFormulaOperandV2 仅允许本人或已批准披露的操作数；保持精确十进制文本。
+type RankingFormulaOperandV2 struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Value         string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RankingFormulaOperandV2) Reset() {
+	*x = RankingFormulaOperandV2{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RankingFormulaOperandV2) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RankingFormulaOperandV2) ProtoMessage() {}
+
+func (x *RankingFormulaOperandV2) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RankingFormulaOperandV2.ProtoReflect.Descriptor instead.
+func (*RankingFormulaOperandV2) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *RankingFormulaOperandV2) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *RankingFormulaOperandV2) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+type RankingFormulaStepV2 struct {
+	state            protoimpl.MessageState     `protogen:"open.v1"`
+	Stage            string                     `protobuf:"bytes,1,opt,name=stage,proto3" json:"stage,omitempty"`
+	FormulaId        string                     `protobuf:"bytes,2,opt,name=formula_id,json=formulaId,proto3" json:"formula_id,omitempty"`
+	Operands         []*RankingFormulaOperandV2 `protobuf:"bytes,3,rep,name=operands,proto3" json:"operands,omitempty"`
+	Result           string                     `protobuf:"bytes,4,opt,name=result,proto3" json:"result,omitempty"`
+	RoundingResidual string                     `protobuf:"bytes,5,opt,name=rounding_residual,json=roundingResidual,proto3" json:"rounding_residual,omitempty"`
+	Reason           string                     `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *RankingFormulaStepV2) Reset() {
+	*x = RankingFormulaStepV2{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RankingFormulaStepV2) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RankingFormulaStepV2) ProtoMessage() {}
+
+func (x *RankingFormulaStepV2) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RankingFormulaStepV2.ProtoReflect.Descriptor instead.
+func (*RankingFormulaStepV2) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *RankingFormulaStepV2) GetStage() string {
+	if x != nil {
+		return x.Stage
+	}
+	return ""
+}
+
+func (x *RankingFormulaStepV2) GetFormulaId() string {
+	if x != nil {
+		return x.FormulaId
+	}
+	return ""
+}
+
+func (x *RankingFormulaStepV2) GetOperands() []*RankingFormulaOperandV2 {
+	if x != nil {
+		return x.Operands
+	}
+	return nil
+}
+
+func (x *RankingFormulaStepV2) GetResult() string {
+	if x != nil {
+		return x.Result
+	}
+	return ""
+}
+
+func (x *RankingFormulaStepV2) GetRoundingResidual() string {
+	if x != nil {
+		return x.RoundingResidual
+	}
+	return ""
+}
+
+func (x *RankingFormulaStepV2) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+// RankingCourseTraceV2 仅承载本人的课程决策，不承载同组成员或其原始成绩。
+type RankingCourseTraceV2 struct {
+	state            protoimpl.MessageState  `protogen:"open.v1"`
+	Course           *CourseExplanation      `protobuf:"bytes,1,opt,name=course,proto3" json:"course,omitempty"`
+	GroupId          string                  `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	MappingRuleId    string                  `protobuf:"bytes,3,opt,name=mapping_rule_id,json=mappingRuleId,proto3" json:"mapping_rule_id,omitempty"`
+	ReferenceScope   string                  `protobuf:"bytes,4,opt,name=reference_scope,json=referenceScope,proto3" json:"reference_scope,omitempty"`
+	CurriculumStatus string                  `protobuf:"bytes,5,opt,name=curriculum_status,json=curriculumStatus,proto3" json:"curriculum_status,omitempty"`
+	DifficultyFactor string                  `protobuf:"bytes,6,opt,name=difficulty_factor,json=difficultyFactor,proto3" json:"difficulty_factor,omitempty"`
+	Steps            []*RankingFormulaStepV2 `protobuf:"bytes,7,rep,name=steps,proto3" json:"steps,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *RankingCourseTraceV2) Reset() {
+	*x = RankingCourseTraceV2{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RankingCourseTraceV2) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RankingCourseTraceV2) ProtoMessage() {}
+
+func (x *RankingCourseTraceV2) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RankingCourseTraceV2.ProtoReflect.Descriptor instead.
+func (*RankingCourseTraceV2) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *RankingCourseTraceV2) GetCourse() *CourseExplanation {
+	if x != nil {
+		return x.Course
+	}
+	return nil
+}
+
+func (x *RankingCourseTraceV2) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *RankingCourseTraceV2) GetMappingRuleId() string {
+	if x != nil {
+		return x.MappingRuleId
+	}
+	return ""
+}
+
+func (x *RankingCourseTraceV2) GetReferenceScope() string {
+	if x != nil {
+		return x.ReferenceScope
+	}
+	return ""
+}
+
+func (x *RankingCourseTraceV2) GetCurriculumStatus() string {
+	if x != nil {
+		return x.CurriculumStatus
+	}
+	return ""
+}
+
+func (x *RankingCourseTraceV2) GetDifficultyFactor() string {
+	if x != nil {
+		return x.DifficultyFactor
+	}
+	return ""
+}
+
+func (x *RankingCourseTraceV2) GetSteps() []*RankingFormulaStepV2 {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
+type ComputeRankingV2Response struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Outcome string                 `protobuf:"bytes,1,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	// 仅达到隐私门槛且本人有资格时返回。
+	Rank                  *uint32                 `protobuf:"varint,2,opt,name=rank,proto3,oneof" json:"rank,omitempty"`
+	BaseScore             string                  `protobuf:"bytes,3,opt,name=base_score,json=baseScore,proto3" json:"base_score,omitempty"`
+	TotalScore            string                  `protobuf:"bytes,4,opt,name=total_score,json=totalScore,proto3" json:"total_score,omitempty"`
+	Courses               []*RankingCourseTraceV2 `protobuf:"bytes,5,rep,name=courses,proto3" json:"courses,omitempty"`
+	FormulaSteps          []*RankingFormulaStepV2 `protobuf:"bytes,6,rep,name=formula_steps,json=formulaSteps,proto3" json:"formula_steps,omitempty"`
+	Exclusions            []*ExclusionCount       `protobuf:"bytes,7,rep,name=exclusions,proto3" json:"exclusions,omitempty"`
+	Versions              *RankingVersions        `protobuf:"bytes,8,opt,name=versions,proto3" json:"versions,omitempty"`
+	VisibleCoursesVersion string                  `protobuf:"bytes,9,opt,name=visible_courses_version,json=visibleCoursesVersion,proto3" json:"visible_courses_version,omitempty"`
+	Reason                string                  `protobuf:"bytes,10,opt,name=reason,proto3" json:"reason,omitempty"`
+	DataCutoff            *timestamppb.Timestamp  `protobuf:"bytes,11,opt,name=data_cutoff,json=dataCutoff,proto3" json:"data_cutoff,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *ComputeRankingV2Response) Reset() {
+	*x = ComputeRankingV2Response{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ComputeRankingV2Response) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ComputeRankingV2Response) ProtoMessage() {}
+
+func (x *ComputeRankingV2Response) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ComputeRankingV2Response.ProtoReflect.Descriptor instead.
+func (*ComputeRankingV2Response) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *ComputeRankingV2Response) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *ComputeRankingV2Response) GetRank() uint32 {
+	if x != nil && x.Rank != nil {
+		return *x.Rank
+	}
+	return 0
+}
+
+func (x *ComputeRankingV2Response) GetBaseScore() string {
+	if x != nil {
+		return x.BaseScore
+	}
+	return ""
+}
+
+func (x *ComputeRankingV2Response) GetTotalScore() string {
+	if x != nil {
+		return x.TotalScore
+	}
+	return ""
+}
+
+func (x *ComputeRankingV2Response) GetCourses() []*RankingCourseTraceV2 {
+	if x != nil {
+		return x.Courses
+	}
+	return nil
+}
+
+func (x *ComputeRankingV2Response) GetFormulaSteps() []*RankingFormulaStepV2 {
+	if x != nil {
+		return x.FormulaSteps
+	}
+	return nil
+}
+
+func (x *ComputeRankingV2Response) GetExclusions() []*ExclusionCount {
+	if x != nil {
+		return x.Exclusions
+	}
+	return nil
+}
+
+func (x *ComputeRankingV2Response) GetVersions() *RankingVersions {
+	if x != nil {
+		return x.Versions
+	}
+	return nil
+}
+
+func (x *ComputeRankingV2Response) GetVisibleCoursesVersion() string {
+	if x != nil {
+		return x.VisibleCoursesVersion
+	}
+	return ""
+}
+
+func (x *ComputeRankingV2Response) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ComputeRankingV2Response) GetDataCutoff() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DataCutoff
+	}
+	return nil
+}
+
+// PreviewRuleMatchesRequest 只接受本人身份与已确认的课程范围、配置版本。
+type PreviewRuleMatchesRequest struct {
+	state                   protoimpl.MessageState `protogen:"open.v1"`
+	Subject                 *RankingSubject        `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
+	Policy                  *RankingPolicy         `protobuf:"bytes,2,opt,name=policy,proto3" json:"policy,omitempty"`
+	Scope                   *RankingScope          `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
+	RulesV2                 *RankingRuleSetV2      `protobuf:"bytes,4,opt,name=rules_v2,json=rulesV2,proto3" json:"rules_v2,omitempty"`
+	ConfirmedCoursesVersion string                 `protobuf:"bytes,5,opt,name=confirmed_courses_version,json=confirmedCoursesVersion,proto3" json:"confirmed_courses_version,omitempty"`
+	ConfigVersion           string                 `protobuf:"bytes,6,opt,name=config_version,json=configVersion,proto3" json:"config_version,omitempty"`
+	// 已核验的内部快照；无能力或摘要不符时拒绝。
+	CurriculumProjection *RankingCurriculumProjectionV2 `protobuf:"bytes,7,opt,name=curriculum_projection,json=curriculumProjection,proto3" json:"curriculum_projection,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *PreviewRuleMatchesRequest) Reset() {
+	*x = PreviewRuleMatchesRequest{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewRuleMatchesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewRuleMatchesRequest) ProtoMessage() {}
+
+func (x *PreviewRuleMatchesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewRuleMatchesRequest.ProtoReflect.Descriptor instead.
+func (*PreviewRuleMatchesRequest) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *PreviewRuleMatchesRequest) GetSubject() *RankingSubject {
+	if x != nil {
+		return x.Subject
+	}
+	return nil
+}
+
+func (x *PreviewRuleMatchesRequest) GetPolicy() *RankingPolicy {
+	if x != nil {
+		return x.Policy
+	}
+	return nil
+}
+
+func (x *PreviewRuleMatchesRequest) GetScope() *RankingScope {
+	if x != nil {
+		return x.Scope
+	}
+	return nil
+}
+
+func (x *PreviewRuleMatchesRequest) GetRulesV2() *RankingRuleSetV2 {
+	if x != nil {
+		return x.RulesV2
+	}
+	return nil
+}
+
+func (x *PreviewRuleMatchesRequest) GetConfirmedCoursesVersion() string {
+	if x != nil {
+		return x.ConfirmedCoursesVersion
+	}
+	return ""
+}
+
+func (x *PreviewRuleMatchesRequest) GetConfigVersion() string {
+	if x != nil {
+		return x.ConfigVersion
+	}
+	return ""
+}
+
+func (x *PreviewRuleMatchesRequest) GetCurriculumProjection() *RankingCurriculumProjectionV2 {
+	if x != nil {
+		return x.CurriculumProjection
+	}
+	return nil
+}
+
+// RankingRuleMatch 标识本人一门课的规则命中。排除仅指匹配阶段，不预判最终排名资格。
+type RankingRuleMatch struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	CourseKey  string                 `protobuf:"bytes,1,opt,name=course_key,json=courseKey,proto3" json:"course_key,omitempty"`
+	CourseName string                 `protobuf:"bytes,2,opt,name=course_name,json=courseName,proto3" json:"course_name,omitempty"`
+	GroupId    string                 `protobuf:"bytes,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	// 按考试证据顺序列出命中的映射，重复规则只记录一次。
+	MappingRuleIds []string `protobuf:"bytes,4,rep,name=mapping_rule_ids,json=mappingRuleIds,proto3" json:"mapping_rule_ids,omitempty"`
+	// 只允许规则判定依据，不能包含成绩、同学身份或群体统计。
+	Reason        string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	Excluded      bool   `protobuf:"varint,6,opt,name=excluded,proto3" json:"excluded,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RankingRuleMatch) Reset() {
+	*x = RankingRuleMatch{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RankingRuleMatch) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RankingRuleMatch) ProtoMessage() {}
+
+func (x *RankingRuleMatch) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RankingRuleMatch.ProtoReflect.Descriptor instead.
+func (*RankingRuleMatch) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *RankingRuleMatch) GetCourseKey() string {
+	if x != nil {
+		return x.CourseKey
+	}
+	return ""
+}
+
+func (x *RankingRuleMatch) GetCourseName() string {
+	if x != nil {
+		return x.CourseName
+	}
+	return ""
+}
+
+func (x *RankingRuleMatch) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *RankingRuleMatch) GetMappingRuleIds() []string {
+	if x != nil {
+		return x.MappingRuleIds
+	}
+	return nil
+}
+
+func (x *RankingRuleMatch) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *RankingRuleMatch) GetExcluded() bool {
+	if x != nil {
+		return x.Excluded
+	}
+	return false
+}
+
+// PreviewRuleMatchesResponse 仅返回本人课程，不提供分数、名次、样本数或他人明细。
+type PreviewRuleMatchesResponse struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	Matches               []*RankingRuleMatch    `protobuf:"bytes,1,rep,name=matches,proto3" json:"matches,omitempty"`
+	VisibleCoursesVersion string                 `protobuf:"bytes,2,opt,name=visible_courses_version,json=visibleCoursesVersion,proto3" json:"visible_courses_version,omitempty"`
+	ConfigVersion         string                 `protobuf:"bytes,3,opt,name=config_version,json=configVersion,proto3" json:"config_version,omitempty"`
+	// 实际使用的已核验方案摘要；无绑定不填。
+	CurriculumSha256 string `protobuf:"bytes,4,opt,name=curriculum_sha256,json=curriculumSha256,proto3" json:"curriculum_sha256,omitempty"`
+	// 仅平台内部校验上下文；HTTP 外层使用另一个绑定本人、短期的随机确认凭据。
+	CurriculumMergeContext string                         `protobuf:"bytes,5,opt,name=curriculum_merge_context,json=curriculumMergeContext,proto3" json:"curriculum_merge_context,omitempty"`
+	CurriculumConflicts    []*RankingCurriculumConflictV2 `protobuf:"bytes,6,rep,name=curriculum_conflicts,json=curriculumConflicts,proto3" json:"curriculum_conflicts,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *PreviewRuleMatchesResponse) Reset() {
+	*x = PreviewRuleMatchesResponse{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewRuleMatchesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewRuleMatchesResponse) ProtoMessage() {}
+
+func (x *PreviewRuleMatchesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewRuleMatchesResponse.ProtoReflect.Descriptor instead.
+func (*PreviewRuleMatchesResponse) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *PreviewRuleMatchesResponse) GetMatches() []*RankingRuleMatch {
+	if x != nil {
+		return x.Matches
+	}
+	return nil
+}
+
+func (x *PreviewRuleMatchesResponse) GetVisibleCoursesVersion() string {
+	if x != nil {
+		return x.VisibleCoursesVersion
+	}
+	return ""
+}
+
+func (x *PreviewRuleMatchesResponse) GetConfigVersion() string {
+	if x != nil {
+		return x.ConfigVersion
+	}
+	return ""
+}
+
+func (x *PreviewRuleMatchesResponse) GetCurriculumSha256() string {
+	if x != nil {
+		return x.CurriculumSha256
+	}
+	return ""
+}
+
+func (x *PreviewRuleMatchesResponse) GetCurriculumMergeContext() string {
+	if x != nil {
+		return x.CurriculumMergeContext
+	}
+	return ""
+}
+
+func (x *PreviewRuleMatchesResponse) GetCurriculumConflicts() []*RankingCurriculumConflictV2 {
+	if x != nil {
+		return x.CurriculumConflicts
+	}
+	return nil
+}
+
+// 可信平台解析、主库核验且已授权的单人核分请求。禁止用本人排名请求代替。
+type InspectAuthorizedMemberTraceRequest struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	RequestId            string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ClassId              string                 `protobuf:"bytes,2,opt,name=class_id,json=classId,proto3" json:"class_id,omitempty"`
+	AuthorizationId      string                 `protobuf:"bytes,3,opt,name=authorization_id,json=authorizationId,proto3" json:"authorization_id,omitempty"`
+	AuthorizationVersion uint64                 `protobuf:"varint,4,opt,name=authorization_version,json=authorizationVersion,proto3" json:"authorization_version,omitempty"`
+	MembershipVersion    uint64                 `protobuf:"varint,5,opt,name=membership_version,json=membershipVersion,proto3" json:"membership_version,omitempty"`
+	PublicationVersion   uint64                 `protobuf:"varint,6,opt,name=publication_version,json=publicationVersion,proto3" json:"publication_version,omitempty"`
+	TargetBindingId      uint64                 `protobuf:"varint,7,opt,name=target_binding_id,json=targetBindingId,proto3" json:"target_binding_id,omitempty"`
+	TargetBindingVersion uint64                 `protobuf:"varint,8,opt,name=target_binding_version,json=targetBindingVersion,proto3" json:"target_binding_version,omitempty"`
+	TemplateId           string                 `protobuf:"bytes,9,opt,name=template_id,json=templateId,proto3" json:"template_id,omitempty"`
+	TemplateVersion      uint64                 `protobuf:"varint,10,opt,name=template_version,json=templateVersion,proto3" json:"template_version,omitempty"`
+	RuleDigest           string                 `protobuf:"bytes,11,opt,name=rule_digest,json=ruleDigest,proto3" json:"rule_digest,omitempty"`
+	Target               *RankingSubject        `protobuf:"bytes,12,opt,name=target,proto3" json:"target,omitempty"`
+	RulesV2              *RankingRuleSetV2      `protobuf:"bytes,13,opt,name=rules_v2,json=rulesV2,proto3" json:"rules_v2,omitempty"`
+	Policy               *RankingPolicy         `protobuf:"bytes,14,opt,name=policy,proto3" json:"policy,omitempty"`
+	TermCodes            []string               `protobuf:"bytes,15,rep,name=term_codes,json=termCodes,proto3" json:"term_codes,omitempty"`
+	// 仅是独立固定投影核验器的索引/凭据；未配置核验器或无法确认时拒绝。
+	ClassProjectionProof string `protobuf:"bytes,16,opt,name=class_projection_proof,json=classProjectionProof,proto3" json:"class_projection_proof,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *InspectAuthorizedMemberTraceRequest) Reset() {
+	*x = InspectAuthorizedMemberTraceRequest{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InspectAuthorizedMemberTraceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InspectAuthorizedMemberTraceRequest) ProtoMessage() {}
+
+func (x *InspectAuthorizedMemberTraceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InspectAuthorizedMemberTraceRequest.ProtoReflect.Descriptor instead.
+func (*InspectAuthorizedMemberTraceRequest) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *InspectAuthorizedMemberTraceRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *InspectAuthorizedMemberTraceRequest) GetClassId() string {
+	if x != nil {
+		return x.ClassId
+	}
+	return ""
+}
+
+func (x *InspectAuthorizedMemberTraceRequest) GetAuthorizationId() string {
+	if x != nil {
+		return x.AuthorizationId
+	}
+	return ""
+}
+
+func (x *InspectAuthorizedMemberTraceRequest) GetAuthorizationVersion() uint64 {
+	if x != nil {
+		return x.AuthorizationVersion
+	}
+	return 0
+}
+
+func (x *InspectAuthorizedMemberTraceRequest) GetMembershipVersion() uint64 {
+	if x != nil {
+		return x.MembershipVersion
+	}
+	return 0
+}
+
+func (x *InspectAuthorizedMemberTraceRequest) GetPublicationVersion() uint64 {
+	if x != nil {
+		return x.PublicationVersion
+	}
+	return 0
+}
+
+func (x *InspectAuthorizedMemberTraceRequest) GetTargetBindingId() uint64 {
+	if x != nil {
+		return x.TargetBindingId
+	}
+	return 0
+}
+
+func (x *InspectAuthorizedMemberTraceRequest) GetTargetBindingVersion() uint64 {
+	if x != nil {
+		return x.TargetBindingVersion
+	}
+	return 0
+}
+
+func (x *InspectAuthorizedMemberTraceRequest) GetTemplateId() string {
+	if x != nil {
+		return x.TemplateId
+	}
+	return ""
+}
+
+func (x *InspectAuthorizedMemberTraceRequest) GetTemplateVersion() uint64 {
+	if x != nil {
+		return x.TemplateVersion
+	}
+	return 0
+}
+
+func (x *InspectAuthorizedMemberTraceRequest) GetRuleDigest() string {
+	if x != nil {
+		return x.RuleDigest
+	}
+	return ""
+}
+
+func (x *InspectAuthorizedMemberTraceRequest) GetTarget() *RankingSubject {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+func (x *InspectAuthorizedMemberTraceRequest) GetRulesV2() *RankingRuleSetV2 {
+	if x != nil {
+		return x.RulesV2
+	}
+	return nil
+}
+
+func (x *InspectAuthorizedMemberTraceRequest) GetPolicy() *RankingPolicy {
+	if x != nil {
+		return x.Policy
+	}
+	return nil
+}
+
+func (x *InspectAuthorizedMemberTraceRequest) GetTermCodes() []string {
+	if x != nil {
+		return x.TermCodes
+	}
+	return nil
+}
+
+func (x *InspectAuthorizedMemberTraceRequest) GetClassProjectionProof() string {
+	if x != nil {
+		return x.ClassProjectionProof
+	}
+	return ""
+}
+
+// 不定义名次、参评人数、分布、班级成员或他人明细。
+type InspectAuthorizedMemberTraceResponse struct {
+	state                protoimpl.MessageState  `protogen:"open.v1"`
+	RequestId            string                  `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	AuthorizationId      string                  `protobuf:"bytes,2,opt,name=authorization_id,json=authorizationId,proto3" json:"authorization_id,omitempty"`
+	RuleDigest           string                  `protobuf:"bytes,3,opt,name=rule_digest,json=ruleDigest,proto3" json:"rule_digest,omitempty"`
+	ViewVersion          string                  `protobuf:"bytes,4,opt,name=view_version,json=viewVersion,proto3" json:"view_version,omitempty"`
+	MembershipVersion    uint64                  `protobuf:"varint,5,opt,name=membership_version,json=membershipVersion,proto3" json:"membership_version,omitempty"`
+	AuthorizationVersion uint64                  `protobuf:"varint,6,opt,name=authorization_version,json=authorizationVersion,proto3" json:"authorization_version,omitempty"`
+	BaseScore            string                  `protobuf:"bytes,7,opt,name=base_score,json=baseScore,proto3" json:"base_score,omitempty"`
+	TotalScore           string                  `protobuf:"bytes,8,opt,name=total_score,json=totalScore,proto3" json:"total_score,omitempty"`
+	Courses              []*RankingCourseTraceV2 `protobuf:"bytes,9,rep,name=courses,proto3" json:"courses,omitempty"`
+	FormulaSteps         []*RankingFormulaStepV2 `protobuf:"bytes,10,rep,name=formula_steps,json=formulaSteps,proto3" json:"formula_steps,omitempty"`
+	PublicationVersion   uint64                  `protobuf:"varint,11,opt,name=publication_version,json=publicationVersion,proto3" json:"publication_version,omitempty"`
+	ClassId              string                  `protobuf:"bytes,12,opt,name=class_id,json=classId,proto3" json:"class_id,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *InspectAuthorizedMemberTraceResponse) Reset() {
+	*x = InspectAuthorizedMemberTraceResponse{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InspectAuthorizedMemberTraceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InspectAuthorizedMemberTraceResponse) ProtoMessage() {}
+
+func (x *InspectAuthorizedMemberTraceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InspectAuthorizedMemberTraceResponse.ProtoReflect.Descriptor instead.
+func (*InspectAuthorizedMemberTraceResponse) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *InspectAuthorizedMemberTraceResponse) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *InspectAuthorizedMemberTraceResponse) GetAuthorizationId() string {
+	if x != nil {
+		return x.AuthorizationId
+	}
+	return ""
+}
+
+func (x *InspectAuthorizedMemberTraceResponse) GetRuleDigest() string {
+	if x != nil {
+		return x.RuleDigest
+	}
+	return ""
+}
+
+func (x *InspectAuthorizedMemberTraceResponse) GetViewVersion() string {
+	if x != nil {
+		return x.ViewVersion
+	}
+	return ""
+}
+
+func (x *InspectAuthorizedMemberTraceResponse) GetMembershipVersion() uint64 {
+	if x != nil {
+		return x.MembershipVersion
+	}
+	return 0
+}
+
+func (x *InspectAuthorizedMemberTraceResponse) GetAuthorizationVersion() uint64 {
+	if x != nil {
+		return x.AuthorizationVersion
+	}
+	return 0
+}
+
+func (x *InspectAuthorizedMemberTraceResponse) GetBaseScore() string {
+	if x != nil {
+		return x.BaseScore
+	}
+	return ""
+}
+
+func (x *InspectAuthorizedMemberTraceResponse) GetTotalScore() string {
+	if x != nil {
+		return x.TotalScore
+	}
+	return ""
+}
+
+func (x *InspectAuthorizedMemberTraceResponse) GetCourses() []*RankingCourseTraceV2 {
+	if x != nil {
+		return x.Courses
+	}
+	return nil
+}
+
+func (x *InspectAuthorizedMemberTraceResponse) GetFormulaSteps() []*RankingFormulaStepV2 {
+	if x != nil {
+		return x.FormulaSteps
+	}
+	return nil
+}
+
+func (x *InspectAuthorizedMemberTraceResponse) GetPublicationVersion() uint64 {
+	if x != nil {
+		return x.PublicationVersion
+	}
+	return 0
+}
+
+func (x *InspectAuthorizedMemberTraceResponse) GetClassId() string {
+	if x != nil {
+		return x.ClassId
+	}
+	return ""
+}
+
+// RankingCurriculumProjectionV2 仅用于平台到教务的 mTLS 内部请求，不是客户端规则字段。
+// 规范化正文必须与已审批课程方案摘要完全匹配。
+type RankingCurriculumProjectionV2 struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CurriculumId  string                 `protobuf:"bytes,1,opt,name=curriculum_id,json=curriculumId,proto3" json:"curriculum_id,omitempty"`
+	Version       uint32                 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	Sha256        string                 `protobuf:"bytes,3,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	CanonicalJson []byte                 `protobuf:"bytes,4,opt,name=canonical_json,json=canonicalJson,proto3" json:"canonical_json,omitempty"`
+	// 内部受限的逐人确认；平台和教务重新核验固定方案、归属和冲突。
+	MergeReceiptsJson []byte `protobuf:"bytes,5,opt,name=merge_receipts_json,json=mergeReceiptsJson,proto3" json:"merge_receipts_json,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *RankingCurriculumProjectionV2) Reset() {
+	*x = RankingCurriculumProjectionV2{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RankingCurriculumProjectionV2) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RankingCurriculumProjectionV2) ProtoMessage() {}
+
+func (x *RankingCurriculumProjectionV2) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RankingCurriculumProjectionV2.ProtoReflect.Descriptor instead.
+func (*RankingCurriculumProjectionV2) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *RankingCurriculumProjectionV2) GetCurriculumId() string {
+	if x != nil {
+		return x.CurriculumId
+	}
+	return ""
+}
+
+func (x *RankingCurriculumProjectionV2) GetVersion() uint32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *RankingCurriculumProjectionV2) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+func (x *RankingCurriculumProjectionV2) GetCanonicalJson() []byte {
+	if x != nil {
+		return x.CanonicalJson
+	}
+	return nil
+}
+
+func (x *RankingCurriculumProjectionV2) GetMergeReceiptsJson() []byte {
+	if x != nil {
+		return x.MergeReceiptsJson
+	}
+	return nil
+}
+
+// 内部固定班级投影专属账号使用；严禁暴露给 HTTP 客户端。无成绩载体。
+type RankingClassProjectionMember struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	StudentNo      string                 `protobuf:"bytes,1,opt,name=student_no,json=studentNo,proto3" json:"student_no,omitempty"`
+	BindingId      uint64                 `protobuf:"varint,2,opt,name=binding_id,json=bindingId,proto3" json:"binding_id,omitempty"`
+	BindingVersion uint64                 `protobuf:"varint,3,opt,name=binding_version,json=bindingVersion,proto3" json:"binding_version,omitempty"`
+	// 独立可信投影记录；不能从客户端或本次请求自报。
+	Role          string `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
+	RoleVersion   uint64 `protobuf:"varint,5,opt,name=role_version,json=roleVersion,proto3" json:"role_version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RankingClassProjectionMember) Reset() {
+	*x = RankingClassProjectionMember{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RankingClassProjectionMember) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RankingClassProjectionMember) ProtoMessage() {}
+
+func (x *RankingClassProjectionMember) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RankingClassProjectionMember.ProtoReflect.Descriptor instead.
+func (*RankingClassProjectionMember) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *RankingClassProjectionMember) GetStudentNo() string {
+	if x != nil {
+		return x.StudentNo
+	}
+	return ""
+}
+
+func (x *RankingClassProjectionMember) GetBindingId() uint64 {
+	if x != nil {
+		return x.BindingId
+	}
+	return 0
+}
+
+func (x *RankingClassProjectionMember) GetBindingVersion() uint64 {
+	if x != nil {
+		return x.BindingVersion
+	}
+	return 0
+}
+
+func (x *RankingClassProjectionMember) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *RankingClassProjectionMember) GetRoleVersion() uint64 {
+	if x != nil {
+		return x.RoleVersion
+	}
+	return 0
+}
+
+type ApplyRankingClassSnapshotRequest struct {
+	state               protoimpl.MessageState          `protogen:"open.v1"`
+	ClassId             string                          `protobuf:"bytes,1,opt,name=class_id,json=classId,proto3" json:"class_id,omitempty"`
+	MembershipVersion   uint64                          `protobuf:"varint,2,opt,name=membership_version,json=membershipVersion,proto3" json:"membership_version,omitempty"`
+	Provider            string                          `protobuf:"bytes,3,opt,name=provider,proto3" json:"provider,omitempty"`
+	EducationLevel      string                          `protobuf:"bytes,4,opt,name=education_level,json=educationLevel,proto3" json:"education_level,omitempty"`
+	Closed              bool                            `protobuf:"varint,5,opt,name=closed,proto3" json:"closed,omitempty"`
+	Members             []*RankingClassProjectionMember `protobuf:"bytes,6,rep,name=members,proto3" json:"members,omitempty"`
+	PublicationVersion  uint64                          `protobuf:"varint,7,opt,name=publication_version,json=publicationVersion,proto3" json:"publication_version,omitempty"`
+	TemplateId          string                          `protobuf:"bytes,8,opt,name=template_id,json=templateId,proto3" json:"template_id,omitempty"`
+	TemplateVersion     uint64                          `protobuf:"varint,9,opt,name=template_version,json=templateVersion,proto3" json:"template_version,omitempty"`
+	RuleDigest          string                          `protobuf:"bytes,10,opt,name=rule_digest,json=ruleDigest,proto3" json:"rule_digest,omitempty"`
+	EffectiveRuleDigest string                          `protobuf:"bytes,11,opt,name=effective_rule_digest,json=effectiveRuleDigest,proto3" json:"effective_rule_digest,omitempty"`
+	PolicyDigest        string                          `protobuf:"bytes,12,opt,name=policy_digest,json=policyDigest,proto3" json:"policy_digest,omitempty"`
+	TermCodes           []string                        `protobuf:"bytes,13,rep,name=term_codes,json=termCodes,proto3" json:"term_codes,omitempty"`
+	KnownTypes          []string                        `protobuf:"bytes,14,rep,name=known_types,json=knownTypes,proto3" json:"known_types,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *ApplyRankingClassSnapshotRequest) Reset() {
+	*x = ApplyRankingClassSnapshotRequest{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplyRankingClassSnapshotRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplyRankingClassSnapshotRequest) ProtoMessage() {}
+
+func (x *ApplyRankingClassSnapshotRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplyRankingClassSnapshotRequest.ProtoReflect.Descriptor instead.
+func (*ApplyRankingClassSnapshotRequest) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *ApplyRankingClassSnapshotRequest) GetClassId() string {
+	if x != nil {
+		return x.ClassId
+	}
+	return ""
+}
+
+func (x *ApplyRankingClassSnapshotRequest) GetMembershipVersion() uint64 {
+	if x != nil {
+		return x.MembershipVersion
+	}
+	return 0
+}
+
+func (x *ApplyRankingClassSnapshotRequest) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *ApplyRankingClassSnapshotRequest) GetEducationLevel() string {
+	if x != nil {
+		return x.EducationLevel
+	}
+	return ""
+}
+
+func (x *ApplyRankingClassSnapshotRequest) GetClosed() bool {
+	if x != nil {
+		return x.Closed
+	}
+	return false
+}
+
+func (x *ApplyRankingClassSnapshotRequest) GetMembers() []*RankingClassProjectionMember {
+	if x != nil {
+		return x.Members
+	}
+	return nil
+}
+
+func (x *ApplyRankingClassSnapshotRequest) GetPublicationVersion() uint64 {
+	if x != nil {
+		return x.PublicationVersion
+	}
+	return 0
+}
+
+func (x *ApplyRankingClassSnapshotRequest) GetTemplateId() string {
+	if x != nil {
+		return x.TemplateId
+	}
+	return ""
+}
+
+func (x *ApplyRankingClassSnapshotRequest) GetTemplateVersion() uint64 {
+	if x != nil {
+		return x.TemplateVersion
+	}
+	return 0
+}
+
+func (x *ApplyRankingClassSnapshotRequest) GetRuleDigest() string {
+	if x != nil {
+		return x.RuleDigest
+	}
+	return ""
+}
+
+func (x *ApplyRankingClassSnapshotRequest) GetEffectiveRuleDigest() string {
+	if x != nil {
+		return x.EffectiveRuleDigest
+	}
+	return ""
+}
+
+func (x *ApplyRankingClassSnapshotRequest) GetPolicyDigest() string {
+	if x != nil {
+		return x.PolicyDigest
+	}
+	return ""
+}
+
+func (x *ApplyRankingClassSnapshotRequest) GetTermCodes() []string {
+	if x != nil {
+		return x.TermCodes
+	}
+	return nil
+}
+
+func (x *ApplyRankingClassSnapshotRequest) GetKnownTypes() []string {
+	if x != nil {
+		return x.KnownTypes
+	}
+	return nil
+}
+
+type ApplyRankingClassSnapshotResponse struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	ClassId           string                 `protobuf:"bytes,1,opt,name=class_id,json=classId,proto3" json:"class_id,omitempty"`
+	MembershipVersion uint64                 `protobuf:"varint,2,opt,name=membership_version,json=membershipVersion,proto3" json:"membership_version,omitempty"`
+	ProjectionProof   string                 `protobuf:"bytes,3,opt,name=projection_proof,json=projectionProof,proto3" json:"projection_proof,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ApplyRankingClassSnapshotResponse) Reset() {
+	*x = ApplyRankingClassSnapshotResponse{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplyRankingClassSnapshotResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplyRankingClassSnapshotResponse) ProtoMessage() {}
+
+func (x *ApplyRankingClassSnapshotResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplyRankingClassSnapshotResponse.ProtoReflect.Descriptor instead.
+func (*ApplyRankingClassSnapshotResponse) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{68}
+}
+
+func (x *ApplyRankingClassSnapshotResponse) GetClassId() string {
+	if x != nil {
+		return x.ClassId
+	}
+	return ""
+}
+
+func (x *ApplyRankingClassSnapshotResponse) GetMembershipVersion() uint64 {
+	if x != nil {
+		return x.MembershipVersion
+	}
+	return 0
+}
+
+func (x *ApplyRankingClassSnapshotResponse) GetProjectionProof() string {
+	if x != nil {
+		return x.ProjectionProof
+	}
+	return ""
+}
+
+// 本人存在多条等价修读的冲突；不携带他人或其分数。
+type RankingCurriculumConflictV2 struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TargetCode    string                 `protobuf:"bytes,1,opt,name=target_code,json=targetCode,proto3" json:"target_code,omitempty"`
+	CourseKeys    []string               `protobuf:"bytes,2,rep,name=course_keys,json=courseKeys,proto3" json:"course_keys,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RankingCurriculumConflictV2) Reset() {
+	*x = RankingCurriculumConflictV2{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RankingCurriculumConflictV2) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RankingCurriculumConflictV2) ProtoMessage() {}
+
+func (x *RankingCurriculumConflictV2) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RankingCurriculumConflictV2.ProtoReflect.Descriptor instead.
+func (*RankingCurriculumConflictV2) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *RankingCurriculumConflictV2) GetTargetCode() string {
+	if x != nil {
+		return x.TargetCode
+	}
+	return ""
+}
+
+func (x *RankingCurriculumConflictV2) GetCourseKeys() []string {
+	if x != nil {
+		return x.CourseKeys
+	}
+	return nil
+}
+
+// 固定班级正式计算上下文，仅可信平台后端内部使用；不接受客户端名单或自改规则。
+type ClassRankingContext struct {
+	state                protoimpl.MessageState          `protogen:"open.v1"`
+	ClassId              string                          `protobuf:"bytes,1,opt,name=class_id,json=classId,proto3" json:"class_id,omitempty"`
+	MembershipVersion    uint64                          `protobuf:"varint,2,opt,name=membership_version,json=membershipVersion,proto3" json:"membership_version,omitempty"`
+	PublicationVersion   uint64                          `protobuf:"varint,3,opt,name=publication_version,json=publicationVersion,proto3" json:"publication_version,omitempty"`
+	ClassProjectionProof string                          `protobuf:"bytes,4,opt,name=class_projection_proof,json=classProjectionProof,proto3" json:"class_projection_proof,omitempty"`
+	TemplateId           string                          `protobuf:"bytes,5,opt,name=template_id,json=templateId,proto3" json:"template_id,omitempty"`
+	TemplateVersion      uint64                          `protobuf:"varint,6,opt,name=template_version,json=templateVersion,proto3" json:"template_version,omitempty"`
+	RuleDigest           string                          `protobuf:"bytes,7,opt,name=rule_digest,json=ruleDigest,proto3" json:"rule_digest,omitempty"`
+	Subject              *RankingSubject                 `protobuf:"bytes,8,opt,name=subject,proto3" json:"subject,omitempty"`
+	BindingId            uint64                          `protobuf:"varint,9,opt,name=binding_id,json=bindingId,proto3" json:"binding_id,omitempty"`
+	BindingVersion       uint64                          `protobuf:"varint,10,opt,name=binding_version,json=bindingVersion,proto3" json:"binding_version,omitempty"`
+	RulesV2              *RankingRuleSetV2               `protobuf:"bytes,11,opt,name=rules_v2,json=rulesV2,proto3" json:"rules_v2,omitempty"`
+	Policy               *RankingPolicy                  `protobuf:"bytes,12,opt,name=policy,proto3" json:"policy,omitempty"`
+	Members              []*RankingClassProjectionMember `protobuf:"bytes,13,rep,name=members,proto3" json:"members,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *ClassRankingContext) Reset() {
+	*x = ClassRankingContext{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClassRankingContext) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClassRankingContext) ProtoMessage() {}
+
+func (x *ClassRankingContext) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClassRankingContext.ProtoReflect.Descriptor instead.
+func (*ClassRankingContext) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{70}
+}
+
+func (x *ClassRankingContext) GetClassId() string {
+	if x != nil {
+		return x.ClassId
+	}
+	return ""
+}
+
+func (x *ClassRankingContext) GetMembershipVersion() uint64 {
+	if x != nil {
+		return x.MembershipVersion
+	}
+	return 0
+}
+
+func (x *ClassRankingContext) GetPublicationVersion() uint64 {
+	if x != nil {
+		return x.PublicationVersion
+	}
+	return 0
+}
+
+func (x *ClassRankingContext) GetClassProjectionProof() string {
+	if x != nil {
+		return x.ClassProjectionProof
+	}
+	return ""
+}
+
+func (x *ClassRankingContext) GetTemplateId() string {
+	if x != nil {
+		return x.TemplateId
+	}
+	return ""
+}
+
+func (x *ClassRankingContext) GetTemplateVersion() uint64 {
+	if x != nil {
+		return x.TemplateVersion
+	}
+	return 0
+}
+
+func (x *ClassRankingContext) GetRuleDigest() string {
+	if x != nil {
+		return x.RuleDigest
+	}
+	return ""
+}
+
+func (x *ClassRankingContext) GetSubject() *RankingSubject {
+	if x != nil {
+		return x.Subject
+	}
+	return nil
+}
+
+func (x *ClassRankingContext) GetBindingId() uint64 {
+	if x != nil {
+		return x.BindingId
+	}
+	return 0
+}
+
+func (x *ClassRankingContext) GetBindingVersion() uint64 {
+	if x != nil {
+		return x.BindingVersion
+	}
+	return 0
+}
+
+func (x *ClassRankingContext) GetRulesV2() *RankingRuleSetV2 {
+	if x != nil {
+		return x.RulesV2
+	}
+	return nil
+}
+
+func (x *ClassRankingContext) GetPolicy() *RankingPolicy {
+	if x != nil {
+		return x.Policy
+	}
+	return nil
+}
+
+func (x *ClassRankingContext) GetMembers() []*RankingClassProjectionMember {
+	if x != nil {
+		return x.Members
+	}
+	return nil
+}
+
+type GetCustomClassRankingOptionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Context       *ClassRankingContext   `protobuf:"bytes,1,opt,name=context,proto3" json:"context,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCustomClassRankingOptionsRequest) Reset() {
+	*x = GetCustomClassRankingOptionsRequest{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCustomClassRankingOptionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCustomClassRankingOptionsRequest) ProtoMessage() {}
+
+func (x *GetCustomClassRankingOptionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCustomClassRankingOptionsRequest.ProtoReflect.Descriptor instead.
+func (*GetCustomClassRankingOptionsRequest) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *GetCustomClassRankingOptionsRequest) GetContext() *ClassRankingContext {
+	if x != nil {
+		return x.Context
+	}
+	return nil
+}
+
+type GetCustomClassRankingOptionsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 不透明确认，与本人、固定发布及当前有效档案视图绑定。
+	ConfirmationVersion string `protobuf:"bytes,1,opt,name=confirmation_version,json=confirmationVersion,proto3" json:"confirmation_version,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *GetCustomClassRankingOptionsResponse) Reset() {
+	*x = GetCustomClassRankingOptionsResponse{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[72]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCustomClassRankingOptionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCustomClassRankingOptionsResponse) ProtoMessage() {}
+
+func (x *GetCustomClassRankingOptionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[72]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCustomClassRankingOptionsResponse.ProtoReflect.Descriptor instead.
+func (*GetCustomClassRankingOptionsResponse) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{72}
+}
+
+func (x *GetCustomClassRankingOptionsResponse) GetConfirmationVersion() string {
+	if x != nil {
+		return x.ConfirmationVersion
+	}
+	return ""
+}
+
+type ComputeCustomClassRankingRequest struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Context             *ClassRankingContext   `protobuf:"bytes,1,opt,name=context,proto3" json:"context,omitempty"`
+	ConfirmationVersion string                 `protobuf:"bytes,2,opt,name=confirmation_version,json=confirmationVersion,proto3" json:"confirmation_version,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *ComputeCustomClassRankingRequest) Reset() {
+	*x = ComputeCustomClassRankingRequest{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ComputeCustomClassRankingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ComputeCustomClassRankingRequest) ProtoMessage() {}
+
+func (x *ComputeCustomClassRankingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ComputeCustomClassRankingRequest.ProtoReflect.Descriptor instead.
+func (*ComputeCustomClassRankingRequest) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{73}
+}
+
+func (x *ComputeCustomClassRankingRequest) GetContext() *ClassRankingContext {
+	if x != nil {
+		return x.Context
+	}
+	return nil
+}
+
+func (x *ComputeCustomClassRankingRequest) GetConfirmationVersion() string {
+	if x != nil {
+		return x.ConfirmationVersion
+	}
+	return ""
+}
+
+type ComputeCustomClassRankingResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 同样仅本人结果；专用调用不返回精确人数或其他成员。
+	Result        *ComputeRankingV2Response `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ComputeCustomClassRankingResponse) Reset() {
+	*x = ComputeCustomClassRankingResponse{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ComputeCustomClassRankingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ComputeCustomClassRankingResponse) ProtoMessage() {}
+
+func (x *ComputeCustomClassRankingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ComputeCustomClassRankingResponse.ProtoReflect.Descriptor instead.
+func (*ComputeCustomClassRankingResponse) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{74}
+}
+
+func (x *ComputeCustomClassRankingResponse) GetResult() *ComputeRankingV2Response {
+	if x != nil {
+		return x.Result
+	}
+	return nil
+}
+
+// 仅固定班级班长/副班长可查看受门槛保护的匿名汇总。
+type GetCustomClassRankingSummaryRequest struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Context             *ClassRankingContext   `protobuf:"bytes,1,opt,name=context,proto3" json:"context,omitempty"`
+	ConfirmationVersion string                 `protobuf:"bytes,2,opt,name=confirmation_version,json=confirmationVersion,proto3" json:"confirmation_version,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *GetCustomClassRankingSummaryRequest) Reset() {
+	*x = GetCustomClassRankingSummaryRequest{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCustomClassRankingSummaryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCustomClassRankingSummaryRequest) ProtoMessage() {}
+
+func (x *GetCustomClassRankingSummaryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCustomClassRankingSummaryRequest.ProtoReflect.Descriptor instead.
+func (*GetCustomClassRankingSummaryRequest) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *GetCustomClassRankingSummaryRequest) GetContext() *ClassRankingContext {
+	if x != nil {
+		return x.Context
+	}
+	return nil
+}
+
+func (x *GetCustomClassRankingSummaryRequest) GetConfirmationVersion() string {
+	if x != nil {
+		return x.ConfirmationVersion
+	}
+	return ""
+}
+
+type RankingClassScoreBucket struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 固定边界：lt60, 60_69, 70_79, 80_89, gte90。不接受客户端定义。
+	Key           string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Count         uint32 `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RankingClassScoreBucket) Reset() {
+	*x = RankingClassScoreBucket{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[76]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RankingClassScoreBucket) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RankingClassScoreBucket) ProtoMessage() {}
+
+func (x *RankingClassScoreBucket) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[76]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RankingClassScoreBucket.ProtoReflect.Descriptor instead.
+func (*RankingClassScoreBucket) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{76}
+}
+
+func (x *RankingClassScoreBucket) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *RankingClassScoreBucket) GetCount() uint32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+type GetCustomClassRankingSummaryResponse struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ConfirmationVersion string                 `protobuf:"bytes,1,opt,name=confirmation_version,json=confirmationVersion,proto3" json:"confirmation_version,omitempty"`
+	// 无总数、均值、极值或人数不足的分桶。
+	Buckets       []*RankingClassScoreBucket `protobuf:"bytes,2,rep,name=buckets,proto3" json:"buckets,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCustomClassRankingSummaryResponse) Reset() {
+	*x = GetCustomClassRankingSummaryResponse{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[77]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCustomClassRankingSummaryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCustomClassRankingSummaryResponse) ProtoMessage() {}
+
+func (x *GetCustomClassRankingSummaryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[77]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCustomClassRankingSummaryResponse.ProtoReflect.Descriptor instead.
+func (*GetCustomClassRankingSummaryResponse) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{77}
+}
+
+func (x *GetCustomClassRankingSummaryResponse) GetConfirmationVersion() string {
+	if x != nil {
+		return x.ConfirmationVersion
+	}
+	return ""
+}
+
+func (x *GetCustomClassRankingSummaryResponse) GetBuckets() []*RankingClassScoreBucket {
+	if x != nil {
+		return x.Buckets
+	}
+	return nil
 }
 
 var File_academic_ranking_v1_ranking_proto protoreflect.FileDescriptor
@@ -2948,14 +6330,22 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\x0fexclusive_ratio\x18\x03 \x01(\tR\x0eexclusiveRatio\x12$\n" +
 	"\x0emin_class_size\x18\x04 \x01(\rR\fminClassSize\x12,\n" +
 	"\x12major_course_types\x18\x05 \x03(\tR\x10majorCourseTypes\x126\n" +
-	"\x17major_course_categories\x18\x06 \x03(\tR\x15majorCourseCategories\"\x94\x02\n" +
+	"\x17major_course_categories\x18\x06 \x03(\tR\x15majorCourseCategories\"\xf3\x02\n" +
 	"\rRankingPolicy\x12)\n" +
 	"\x10min_participants\x18\x01 \x01(\rR\x0fminParticipants\x12\x1f\n" +
 	"\vmin_courses\x18\x02 \x01(\rR\n" +
 	"minCourses\x12A\n" +
 	"\x1ddefault_excluded_course_types\x18\x03 \x03(\tR\x1adefaultExcludedCourseTypes\x12M\n" +
 	"\factual_major\x18\x04 \x01(\v2*.academic.ranking.v1.ActualMajorValidationR\vactualMajor\x12%\n" +
-	"\x0econfig_version\x18\x05 \x01(\tR\rconfigVersion\"%\n" +
+	"\x0econfig_version\x18\x05 \x01(\tR\rconfigVersion\x12]\n" +
+	"\x13reference_access_v2\x18\x06 \x01(\v2-.academic.ranking.v1.RankingReferenceAccessV2R\x11referenceAccessV2\"\xa4\x02\n" +
+	"\x18RankingReferenceAccessV2\x12%\n" +
+	"\x0epolicy_version\x18\x01 \x01(\tR\rpolicyVersion\x12%\n" +
+	"\x0eallowed_scopes\x18\x02 \x03(\tR\rallowedScopes\x120\n" +
+	"\x14allow_reference_mean\x18\x03 \x01(\bR\x12allowReferenceMean\x122\n" +
+	"\x15allow_difficulty_mean\x18\x04 \x01(\bR\x13allowDifficultyMean\x120\n" +
+	"\x14reviewed_rule_hashes\x18\x05 \x03(\tR\x12reviewedRuleHashes\x12\"\n" +
+	"\rallow_own_max\x18\x06 \x01(\bR\vallowOwnMax\"%\n" +
 	"\x0fPopulationScope\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\"K\n" +
 	"\vCourseScope\x12\x1d\n" +
@@ -3020,13 +6410,18 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	" \x01(\tR\tweighting\x12N\n" +
 	"\x0etype_overrides\x18\v \x03(\v2'.academic.ranking.v1.CourseTypeOverrideR\rtypeOverrides\x12E\n" +
 	"\vtype_merges\x18\f \x03(\v2$.academic.ranking.v1.CourseTypeMergeR\n" +
-	"typeMerges\"\xe0\x01\n" +
+	"typeMerges\"\xbf\x03\n" +
 	"\x0fRankingVersions\x12%\n" +
 	"\x0eschema_version\x18\x01 \x01(\rR\rschemaVersion\x12'\n" +
 	"\x0fmapping_version\x18\x02 \x01(\tR\x0emappingVersion\x12%\n" +
 	"\x0econfig_version\x18\x03 \x01(\tR\rconfigVersion\x123\n" +
 	"\x15projection_generation\x18\x04 \x01(\tR\x14projectionGeneration\x12!\n" +
-	"\fview_version\x18\x05 \x01(\tR\vviewVersion\"z\n" +
+	"\fview_version\x18\x05 \x01(\tR\vviewVersion\x12j\n" +
+	"\x12reference_versions\x18\x06 \x03(\v2;.academic.ranking.v1.RankingVersions.ReferenceVersionsEntryR\x11referenceVersions\x12+\n" +
+	"\x11curriculum_sha256\x18\a \x01(\tR\x10curriculumSha256\x1aD\n" +
+	"\x16ReferenceVersionsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"z\n" +
 	"\x11PopulationSummary\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x1b\n" +
@@ -3211,9 +6606,356 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"request_id\x18\x01 \x01(\tR\trequestId\"J\n" +
 	"\x19RebuildProjectionResponse\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x16\n" +
-	"\x06status\x18\x02 \x01(\tR\x06status2\xb3\a\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\"\x97\x01\n" +
+	"\rCourseMatcher\x12@\n" +
+	"\tmatch_any\x18\x01 \x03(\v2#.academic.ranking.v1.MatchConditionR\bmatchAny\x12D\n" +
+	"\vexclude_any\x18\x02 \x03(\v2#.academic.ranking.v1.MatchConditionR\n" +
+	"excludeAny\"N\n" +
+	"\x0eMatchCondition\x12\x14\n" +
+	"\x05field\x18\x01 \x01(\tR\x05field\x12\x0e\n" +
+	"\x02op\x18\x02 \x01(\tR\x02op\x12\x16\n" +
+	"\x06values\x18\x03 \x03(\tR\x06values\"~\n" +
+	"\x0fCourseGroupRule\x12\x19\n" +
+	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12<\n" +
+	"\amatcher\x18\x03 \x01(\v2\".academic.ranking.v1.CourseMatcherR\amatcher\"\xf6\x03\n" +
+	"\x11CourseGroupPolicy\x12\x19\n" +
+	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x18\n" +
+	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x1c\n" +
+	"\tselection\x18\x03 \x01(\tR\tselection\x12&\n" +
+	"\fcredit_limit\x18\x04 \x01(\tH\x00R\vcreditLimit\x88\x01\x01\x12\x1a\n" +
+	"\bboundary\x18\x05 \x01(\tR\bboundary\x12$\n" +
+	"\vmax_courses\x18\x06 \x01(\rH\x01R\n" +
+	"maxCourses\x88\x01\x01\x12$\n" +
+	"\vmin_courses\x18\a \x01(\rH\x02R\n" +
+	"minCourses\x88\x01\x01\x12\x16\n" +
+	"\x06weight\x18\b \x01(\tR\x06weight\x122\n" +
+	"\x12contribution_limit\x18\t \x01(\tH\x03R\x11contributionLimit\x88\x01\x01\x12+\n" +
+	"\x11difficulty_exempt\x18\n" +
+	" \x01(\bR\x10difficultyExempt\x12*\n" +
+	"\x0ebonus_eligible\x18\v \x01(\bH\x04R\rbonusEligible\x88\x01\x01B\x0f\n" +
+	"\r_credit_limitB\x0e\n" +
+	"\f_max_coursesB\x0e\n" +
+	"\f_min_coursesB\x15\n" +
+	"\x13_contribution_limitB\x11\n" +
+	"\x0f_bonus_eligible\"~\n" +
+	"\rReferenceSpec\x12\x14\n" +
+	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x12\n" +
+	"\x04stat\x18\x02 \x01(\tR\x04stat\x12C\n" +
+	"\bfallback\x18\x03 \x01(\v2'.academic.ranking.v1.ScoreValueResolverR\bfallback\"\x80\x02\n" +
+	"\x12ScoreValueResolver\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12$\n" +
+	"\vfixed_value\x18\x02 \x01(\tH\x00R\n" +
+	"fixedValue\x88\x01\x01\x12 \n" +
+	"\tclamp_min\x18\x03 \x01(\tH\x01R\bclampMin\x88\x01\x01\x12 \n" +
+	"\tclamp_max\x18\x04 \x01(\tH\x02R\bclampMax\x88\x01\x01\x12@\n" +
+	"\treference\x18\x05 \x01(\v2\".academic.ranking.v1.ReferenceSpecR\treferenceB\x0e\n" +
+	"\f_fixed_valueB\f\n" +
+	"\n" +
+	"_clamp_minB\f\n" +
+	"\n" +
+	"_clamp_max\"\x83\x03\n" +
+	"\x10ScoreMappingRule\x12\x17\n" +
+	"\arule_id\x18\x01 \x01(\tR\x06ruleId\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\x12\x1e\n" +
+	"\vraw_text_in\x18\x03 \x03(\tR\trawTextIn\x12$\n" +
+	"\vnumeric_min\x18\x04 \x01(\tH\x00R\n" +
+	"numericMin\x88\x01\x01\x12$\n" +
+	"\vnumeric_max\x18\x05 \x01(\tH\x01R\n" +
+	"numericMax\x88\x01\x01\x12I\n" +
+	"\x0ecourse_matcher\x18\x06 \x01(\v2\".academic.ranking.v1.CourseMatcherR\rcourseMatcher\x12&\n" +
+	"\x0fcourse_group_in\x18\a \x03(\tR\rcourseGroupIn\x12A\n" +
+	"\aresolve\x18\b \x01(\v2'.academic.ranking.v1.ScoreValueResolverR\aresolveB\x0e\n" +
+	"\f_numeric_minB\x0e\n" +
+	"\f_numeric_max\"\xf9\x01\n" +
+	"\x18DifficultyModifierConfig\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x12\n" +
+	"\x04base\x18\x02 \x01(\tR\x04base\x12\"\n" +
+	"\n" +
+	"min_factor\x18\x03 \x01(\tH\x00R\tminFactor\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"max_factor\x18\x04 \x01(\tH\x01R\tmaxFactor\x88\x01\x01\x12I\n" +
+	"\x0eaverage_source\x18\x05 \x01(\v2\".academic.ranking.v1.ReferenceSpecR\raverageSourceB\r\n" +
+	"\v_min_factorB\r\n" +
+	"\v_max_factor\"\x81\x01\n" +
+	"\tBonusTerm\x12\x17\n" +
+	"\aterm_id\x18\x01 \x01(\tR\x06termId\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04rate\x18\x04 \x01(\tR\x04rate\x12\x15\n" +
+	"\x03cap\x18\x05 \x01(\tH\x00R\x03cap\x88\x01\x01B\x06\n" +
+	"\x04_cap\"\xc9\x01\n" +
+	"\x11CurriculumBinding\x12#\n" +
+	"\rcurriculum_id\x18\x01 \x01(\tR\fcurriculumId\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\rR\aversion\x12\x16\n" +
+	"\x06sha256\x18\x03 \x01(\tR\x06sha256\x12)\n" +
+	"\x10strict_whitelist\x18\x04 \x01(\bR\x0fstrictWhitelist\x122\n" +
+	"\x15use_curriculum_module\x18\x05 \x01(\bR\x13useCurriculumModule\"O\n" +
+	"\x13CourseGroupOverride\x12\x1d\n" +
+	"\n" +
+	"course_key\x18\x01 \x01(\tR\tcourseKey\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\"\xe6\x01\n" +
+	"\x0eAttemptRulesV2\x12\x16\n" +
+	"\x06preset\x18\x01 \x01(\tR\x06preset\x12\x16\n" +
+	"\x06makeup\x18\x02 \x01(\tR\x06makeup\x12\x16\n" +
+	"\x06retake\x18\x03 \x01(\tR\x06retake\x12 \n" +
+	"\vimprovement\x18\x04 \x01(\tR\vimprovement\x12)\n" +
+	"\x10multiple_makeups\x18\x05 \x01(\tR\x0fmultipleMakeups\x12+\n" +
+	"\x0fpass_line_score\x18\x06 \x01(\tH\x00R\rpassLineScore\x88\x01\x01B\x12\n" +
+	"\x10_pass_line_score\"\xad\a\n" +
+	"\x10RankingRuleSetV2\x12%\n" +
+	"\x0eschema_version\x18\x01 \x01(\rR\rschemaVersion\x12<\n" +
+	"\x06period\x18\x02 \x01(\v2$.academic.ranking.v1.PeriodSelectionR\x06period\x12F\n" +
+	"\n" +
+	"curriculum\x18\x03 \x01(\v2&.academic.ranking.v1.CurriculumBindingR\n" +
+	"curriculum\x12E\n" +
+	"\vgroup_rules\x18\x04 \x03(\v2$.academic.ranking.v1.CourseGroupRuleR\n" +
+	"groupRules\x12M\n" +
+	"\x0egroup_policies\x18\x05 \x03(\v2&.academic.ranking.v1.CourseGroupPolicyR\rgroupPolicies\x12S\n" +
+	"\x10course_overrides\x18\x06 \x03(\v2(.academic.ranking.v1.CourseGroupOverrideR\x0fcourseOverrides\x120\n" +
+	"\x14excluded_course_keys\x18\a \x03(\tR\x12excludedCourseKeys\x12?\n" +
+	"\battempts\x18\b \x01(\v2#.academic.ranking.v1.AttemptRulesV2R\battempts\x12L\n" +
+	"\x0escore_mappings\x18\t \x03(\v2%.academic.ranking.v1.ScoreMappingRuleR\rscoreMappings\x12'\n" +
+	"\x0fbase_aggregator\x18\n" +
+	" \x01(\tR\x0ebaseAggregator\x12M\n" +
+	"\n" +
+	"difficulty\x18\v \x01(\v2-.academic.ranking.v1.DifficultyModifierConfigR\n" +
+	"difficulty\x12?\n" +
+	"\vbonus_terms\x18\f \x03(\v2\x1e.academic.ranking.v1.BonusTermR\n" +
+	"bonusTerms\x12O\n" +
+	"\x11excluded_matchers\x18\r \x03(\v2\".academic.ranking.v1.CourseMatcherR\x10excludedMatchers\x126\n" +
+	"\x17within_group_aggregator\x18\x0e \x01(\tR\x15withinGroupAggregator\"\x81\x01\n" +
+	"\x0fRankingPresetV2\x12\x1b\n" +
+	"\tpreset_id\x18\x01 \x01(\tR\bpresetId\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\x12;\n" +
+	"\x05rules\x18\x03 \x01(\v2%.academic.ranking.v1.RankingRuleSetV2R\x05rules\"\xaf\x02\n" +
+	"\x1aGetRankingOptionsV2Request\x12=\n" +
+	"\asubject\x18\x01 \x01(\v2#.academic.ranking.v1.RankingSubjectR\asubject\x12:\n" +
+	"\x06policy\x18\x02 \x01(\v2\".academic.ranking.v1.RankingPolicyR\x06policy\x127\n" +
+	"\x05scope\x18\x03 \x01(\v2!.academic.ranking.v1.RankingScopeR\x05scope\x12<\n" +
+	"\x06period\x18\x04 \x01(\v2$.academic.ranking.v1.PeriodSelectionR\x06period\x12\x1f\n" +
+	"\vauto_latest\x18\x05 \x01(\bR\n" +
+	"autoLatest\"\x88\x06\n" +
+	"\x1bGetRankingOptionsV2Response\x12\"\n" +
+	"\fcapabilities\x18\x01 \x03(\tR\fcapabilities\x12>\n" +
+	"\apresets\x18\x02 \x03(\v2$.academic.ranking.v1.RankingPresetV2R\apresets\x12M\n" +
+	"\x0fresolved_period\x18\x03 \x01(\v2$.academic.ranking.v1.PeriodSelectionR\x0eresolvedPeriod\x125\n" +
+	"\x05terms\x18\x04 \x03(\v2\x1f.academic.ranking.v1.TermOptionR\x05terms\x12K\n" +
+	"\x0fvisible_courses\x18\x05 \x03(\v2\".academic.ranking.v1.RankingCourseR\x0evisibleCourses\x126\n" +
+	"\x17visible_courses_version\x18\x06 \x01(\tR\x15visibleCoursesVersion\x12%\n" +
+	"\x0econfig_version\x18\a \x01(\tR\rconfigVersion\x12+\n" +
+	"\x11visibility_notice\x18\b \x01(\tR\x10visibilityNotice\x12'\n" +
+	"\x0fpopulation_kind\x18\t \x01(\tR\x0epopulationKind\x12)\n" +
+	"\x10population_label\x18\n" +
+	" \x01(\tR\x0fpopulationLabel\x12\x86\x01\n" +
+	"\x18reference_ready_versions\x18\v \x03(\v2L.academic.ranking.v1.GetRankingOptionsV2Response.ReferenceReadyVersionsEntryR\x16referenceReadyVersions\x1aI\n" +
+	"\x1bReferenceReadyVersionsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xde\x05\n" +
+	"\x17ComputeRankingV2Request\x12=\n" +
+	"\asubject\x18\x01 \x01(\v2#.academic.ranking.v1.RankingSubjectR\asubject\x12:\n" +
+	"\x06policy\x18\x02 \x01(\v2\".academic.ranking.v1.RankingPolicyR\x06policy\x127\n" +
+	"\x05scope\x18\x03 \x01(\v2!.academic.ranking.v1.RankingScopeR\x05scope\x12@\n" +
+	"\brules_v2\x18\x04 \x01(\v2%.academic.ranking.v1.RankingRuleSetV2R\arulesV2\x12:\n" +
+	"\x19confirmed_courses_version\x18\x05 \x01(\tR\x17confirmedCoursesVersion\x12%\n" +
+	"\x0econfig_version\x18\x06 \x01(\tR\rconfigVersion\x12!\n" +
+	"\foperation_id\x18\a \x01(\tR\voperationId\x12\x8e\x01\n" +
+	"\x1cconfirmed_reference_versions\x18\b \x03(\v2L.academic.ranking.v1.ComputeRankingV2Request.ConfirmedReferenceVersionsEntryR\x1aconfirmedReferenceVersions\x12g\n" +
+	"\x15curriculum_projection\x18\t \x01(\v22.academic.ranking.v1.RankingCurriculumProjectionV2R\x14curriculumProjection\x1aM\n" +
+	"\x1fConfirmedReferenceVersionsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"A\n" +
+	"\x17RankingFormulaOperandV2\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\"\xf2\x01\n" +
+	"\x14RankingFormulaStepV2\x12\x14\n" +
+	"\x05stage\x18\x01 \x01(\tR\x05stage\x12\x1d\n" +
+	"\n" +
+	"formula_id\x18\x02 \x01(\tR\tformulaId\x12H\n" +
+	"\boperands\x18\x03 \x03(\v2,.academic.ranking.v1.RankingFormulaOperandV2R\boperands\x12\x16\n" +
+	"\x06result\x18\x04 \x01(\tR\x06result\x12+\n" +
+	"\x11rounding_residual\x18\x05 \x01(\tR\x10roundingResidual\x12\x16\n" +
+	"\x06reason\x18\x06 \x01(\tR\x06reason\"\xdd\x02\n" +
+	"\x14RankingCourseTraceV2\x12>\n" +
+	"\x06course\x18\x01 \x01(\v2&.academic.ranking.v1.CourseExplanationR\x06course\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12&\n" +
+	"\x0fmapping_rule_id\x18\x03 \x01(\tR\rmappingRuleId\x12'\n" +
+	"\x0freference_scope\x18\x04 \x01(\tR\x0ereferenceScope\x12+\n" +
+	"\x11curriculum_status\x18\x05 \x01(\tR\x10curriculumStatus\x12+\n" +
+	"\x11difficulty_factor\x18\x06 \x01(\tR\x10difficultyFactor\x12?\n" +
+	"\x05steps\x18\a \x03(\v2).academic.ranking.v1.RankingFormulaStepV2R\x05steps\"\xbf\x04\n" +
+	"\x18ComputeRankingV2Response\x12\x18\n" +
+	"\aoutcome\x18\x01 \x01(\tR\aoutcome\x12\x17\n" +
+	"\x04rank\x18\x02 \x01(\rH\x00R\x04rank\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"base_score\x18\x03 \x01(\tR\tbaseScore\x12\x1f\n" +
+	"\vtotal_score\x18\x04 \x01(\tR\n" +
+	"totalScore\x12C\n" +
+	"\acourses\x18\x05 \x03(\v2).academic.ranking.v1.RankingCourseTraceV2R\acourses\x12N\n" +
+	"\rformula_steps\x18\x06 \x03(\v2).academic.ranking.v1.RankingFormulaStepV2R\fformulaSteps\x12C\n" +
+	"\n" +
+	"exclusions\x18\a \x03(\v2#.academic.ranking.v1.ExclusionCountR\n" +
+	"exclusions\x12@\n" +
+	"\bversions\x18\b \x01(\v2$.academic.ranking.v1.RankingVersionsR\bversions\x126\n" +
+	"\x17visible_courses_version\x18\t \x01(\tR\x15visibleCoursesVersion\x12\x16\n" +
+	"\x06reason\x18\n" +
+	" \x01(\tR\x06reason\x12;\n" +
+	"\vdata_cutoff\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"dataCutoffB\a\n" +
+	"\x05_rank\"\xdd\x03\n" +
+	"\x19PreviewRuleMatchesRequest\x12=\n" +
+	"\asubject\x18\x01 \x01(\v2#.academic.ranking.v1.RankingSubjectR\asubject\x12:\n" +
+	"\x06policy\x18\x02 \x01(\v2\".academic.ranking.v1.RankingPolicyR\x06policy\x127\n" +
+	"\x05scope\x18\x03 \x01(\v2!.academic.ranking.v1.RankingScopeR\x05scope\x12@\n" +
+	"\brules_v2\x18\x04 \x01(\v2%.academic.ranking.v1.RankingRuleSetV2R\arulesV2\x12:\n" +
+	"\x19confirmed_courses_version\x18\x05 \x01(\tR\x17confirmedCoursesVersion\x12%\n" +
+	"\x0econfig_version\x18\x06 \x01(\tR\rconfigVersion\x12g\n" +
+	"\x15curriculum_projection\x18\a \x01(\v22.academic.ranking.v1.RankingCurriculumProjectionV2R\x14curriculumProjection\"\xcb\x01\n" +
+	"\x10RankingRuleMatch\x12\x1d\n" +
+	"\n" +
+	"course_key\x18\x01 \x01(\tR\tcourseKey\x12\x1f\n" +
+	"\vcourse_name\x18\x02 \x01(\tR\n" +
+	"courseName\x12\x19\n" +
+	"\bgroup_id\x18\x03 \x01(\tR\agroupId\x12(\n" +
+	"\x10mapping_rule_ids\x18\x04 \x03(\tR\x0emappingRuleIds\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\x12\x1a\n" +
+	"\bexcluded\x18\x06 \x01(\bR\bexcluded\"\x88\x03\n" +
+	"\x1aPreviewRuleMatchesResponse\x12?\n" +
+	"\amatches\x18\x01 \x03(\v2%.academic.ranking.v1.RankingRuleMatchR\amatches\x126\n" +
+	"\x17visible_courses_version\x18\x02 \x01(\tR\x15visibleCoursesVersion\x12%\n" +
+	"\x0econfig_version\x18\x03 \x01(\tR\rconfigVersion\x12+\n" +
+	"\x11curriculum_sha256\x18\x04 \x01(\tR\x10curriculumSha256\x128\n" +
+	"\x18curriculum_merge_context\x18\x05 \x01(\tR\x16curriculumMergeContext\x12c\n" +
+	"\x14curriculum_conflicts\x18\x06 \x03(\v20.academic.ranking.v1.RankingCurriculumConflictV2R\x13curriculumConflicts\"\xfe\x05\n" +
+	"#InspectAuthorizedMemberTraceRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12\x19\n" +
+	"\bclass_id\x18\x02 \x01(\tR\aclassId\x12)\n" +
+	"\x10authorization_id\x18\x03 \x01(\tR\x0fauthorizationId\x123\n" +
+	"\x15authorization_version\x18\x04 \x01(\x04R\x14authorizationVersion\x12-\n" +
+	"\x12membership_version\x18\x05 \x01(\x04R\x11membershipVersion\x12/\n" +
+	"\x13publication_version\x18\x06 \x01(\x04R\x12publicationVersion\x12*\n" +
+	"\x11target_binding_id\x18\a \x01(\x04R\x0ftargetBindingId\x124\n" +
+	"\x16target_binding_version\x18\b \x01(\x04R\x14targetBindingVersion\x12\x1f\n" +
+	"\vtemplate_id\x18\t \x01(\tR\n" +
+	"templateId\x12)\n" +
+	"\x10template_version\x18\n" +
+	" \x01(\x04R\x0ftemplateVersion\x12\x1f\n" +
+	"\vrule_digest\x18\v \x01(\tR\n" +
+	"ruleDigest\x12;\n" +
+	"\x06target\x18\f \x01(\v2#.academic.ranking.v1.RankingSubjectR\x06target\x12@\n" +
+	"\brules_v2\x18\r \x01(\v2%.academic.ranking.v1.RankingRuleSetV2R\arulesV2\x12:\n" +
+	"\x06policy\x18\x0e \x01(\v2\".academic.ranking.v1.RankingPolicyR\x06policy\x12\x1d\n" +
+	"\n" +
+	"term_codes\x18\x0f \x03(\tR\ttermCodes\x124\n" +
+	"\x16class_projection_proof\x18\x10 \x01(\tR\x14classProjectionProof\"\xb9\x04\n" +
+	"$InspectAuthorizedMemberTraceResponse\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12)\n" +
+	"\x10authorization_id\x18\x02 \x01(\tR\x0fauthorizationId\x12\x1f\n" +
+	"\vrule_digest\x18\x03 \x01(\tR\n" +
+	"ruleDigest\x12!\n" +
+	"\fview_version\x18\x04 \x01(\tR\vviewVersion\x12-\n" +
+	"\x12membership_version\x18\x05 \x01(\x04R\x11membershipVersion\x123\n" +
+	"\x15authorization_version\x18\x06 \x01(\x04R\x14authorizationVersion\x12\x1d\n" +
+	"\n" +
+	"base_score\x18\a \x01(\tR\tbaseScore\x12\x1f\n" +
+	"\vtotal_score\x18\b \x01(\tR\n" +
+	"totalScore\x12C\n" +
+	"\acourses\x18\t \x03(\v2).academic.ranking.v1.RankingCourseTraceV2R\acourses\x12N\n" +
+	"\rformula_steps\x18\n" +
+	" \x03(\v2).academic.ranking.v1.RankingFormulaStepV2R\fformulaSteps\x12/\n" +
+	"\x13publication_version\x18\v \x01(\x04R\x12publicationVersion\x12\x19\n" +
+	"\bclass_id\x18\f \x01(\tR\aclassId\"\xcd\x01\n" +
+	"\x1dRankingCurriculumProjectionV2\x12#\n" +
+	"\rcurriculum_id\x18\x01 \x01(\tR\fcurriculumId\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\rR\aversion\x12\x16\n" +
+	"\x06sha256\x18\x03 \x01(\tR\x06sha256\x12%\n" +
+	"\x0ecanonical_json\x18\x04 \x01(\fR\rcanonicalJson\x12.\n" +
+	"\x13merge_receipts_json\x18\x05 \x01(\fR\x11mergeReceiptsJson\"\xbc\x01\n" +
+	"\x1cRankingClassProjectionMember\x12\x1d\n" +
+	"\n" +
+	"student_no\x18\x01 \x01(\tR\tstudentNo\x12\x1d\n" +
+	"\n" +
+	"binding_id\x18\x02 \x01(\x04R\tbindingId\x12'\n" +
+	"\x0fbinding_version\x18\x03 \x01(\x04R\x0ebindingVersion\x12\x12\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\x12!\n" +
+	"\frole_version\x18\x05 \x01(\x04R\vroleVersion\"\xcd\x04\n" +
+	" ApplyRankingClassSnapshotRequest\x12\x19\n" +
+	"\bclass_id\x18\x01 \x01(\tR\aclassId\x12-\n" +
+	"\x12membership_version\x18\x02 \x01(\x04R\x11membershipVersion\x12\x1a\n" +
+	"\bprovider\x18\x03 \x01(\tR\bprovider\x12'\n" +
+	"\x0feducation_level\x18\x04 \x01(\tR\x0eeducationLevel\x12\x16\n" +
+	"\x06closed\x18\x05 \x01(\bR\x06closed\x12K\n" +
+	"\amembers\x18\x06 \x03(\v21.academic.ranking.v1.RankingClassProjectionMemberR\amembers\x12/\n" +
+	"\x13publication_version\x18\a \x01(\x04R\x12publicationVersion\x12\x1f\n" +
+	"\vtemplate_id\x18\b \x01(\tR\n" +
+	"templateId\x12)\n" +
+	"\x10template_version\x18\t \x01(\x04R\x0ftemplateVersion\x12\x1f\n" +
+	"\vrule_digest\x18\n" +
+	" \x01(\tR\n" +
+	"ruleDigest\x122\n" +
+	"\x15effective_rule_digest\x18\v \x01(\tR\x13effectiveRuleDigest\x12#\n" +
+	"\rpolicy_digest\x18\f \x01(\tR\fpolicyDigest\x12\x1d\n" +
+	"\n" +
+	"term_codes\x18\r \x03(\tR\ttermCodes\x12\x1f\n" +
+	"\vknown_types\x18\x0e \x03(\tR\n" +
+	"knownTypes\"\x98\x01\n" +
+	"!ApplyRankingClassSnapshotResponse\x12\x19\n" +
+	"\bclass_id\x18\x01 \x01(\tR\aclassId\x12-\n" +
+	"\x12membership_version\x18\x02 \x01(\x04R\x11membershipVersion\x12)\n" +
+	"\x10projection_proof\x18\x03 \x01(\tR\x0fprojectionProof\"_\n" +
+	"\x1bRankingCurriculumConflictV2\x12\x1f\n" +
+	"\vtarget_code\x18\x01 \x01(\tR\n" +
+	"targetCode\x12\x1f\n" +
+	"\vcourse_keys\x18\x02 \x03(\tR\n" +
+	"courseKeys\"\x85\x05\n" +
+	"\x13ClassRankingContext\x12\x19\n" +
+	"\bclass_id\x18\x01 \x01(\tR\aclassId\x12-\n" +
+	"\x12membership_version\x18\x02 \x01(\x04R\x11membershipVersion\x12/\n" +
+	"\x13publication_version\x18\x03 \x01(\x04R\x12publicationVersion\x124\n" +
+	"\x16class_projection_proof\x18\x04 \x01(\tR\x14classProjectionProof\x12\x1f\n" +
+	"\vtemplate_id\x18\x05 \x01(\tR\n" +
+	"templateId\x12)\n" +
+	"\x10template_version\x18\x06 \x01(\x04R\x0ftemplateVersion\x12\x1f\n" +
+	"\vrule_digest\x18\a \x01(\tR\n" +
+	"ruleDigest\x12=\n" +
+	"\asubject\x18\b \x01(\v2#.academic.ranking.v1.RankingSubjectR\asubject\x12\x1d\n" +
+	"\n" +
+	"binding_id\x18\t \x01(\x04R\tbindingId\x12'\n" +
+	"\x0fbinding_version\x18\n" +
+	" \x01(\x04R\x0ebindingVersion\x12@\n" +
+	"\brules_v2\x18\v \x01(\v2%.academic.ranking.v1.RankingRuleSetV2R\arulesV2\x12:\n" +
+	"\x06policy\x18\f \x01(\v2\".academic.ranking.v1.RankingPolicyR\x06policy\x12K\n" +
+	"\amembers\x18\r \x03(\v21.academic.ranking.v1.RankingClassProjectionMemberR\amembers\"i\n" +
+	"#GetCustomClassRankingOptionsRequest\x12B\n" +
+	"\acontext\x18\x01 \x01(\v2(.academic.ranking.v1.ClassRankingContextR\acontext\"Y\n" +
+	"$GetCustomClassRankingOptionsResponse\x121\n" +
+	"\x14confirmation_version\x18\x01 \x01(\tR\x13confirmationVersion\"\x99\x01\n" +
+	" ComputeCustomClassRankingRequest\x12B\n" +
+	"\acontext\x18\x01 \x01(\v2(.academic.ranking.v1.ClassRankingContextR\acontext\x121\n" +
+	"\x14confirmation_version\x18\x02 \x01(\tR\x13confirmationVersion\"j\n" +
+	"!ComputeCustomClassRankingResponse\x12E\n" +
+	"\x06result\x18\x01 \x01(\v2-.academic.ranking.v1.ComputeRankingV2ResponseR\x06result\"\x9c\x01\n" +
+	"#GetCustomClassRankingSummaryRequest\x12B\n" +
+	"\acontext\x18\x01 \x01(\v2(.academic.ranking.v1.ClassRankingContextR\acontext\x121\n" +
+	"\x14confirmation_version\x18\x02 \x01(\tR\x13confirmationVersion\"A\n" +
+	"\x17RankingClassScoreBucket\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\rR\x05count\"\xa1\x01\n" +
+	"$GetCustomClassRankingSummaryResponse\x121\n" +
+	"\x14confirmation_version\x18\x01 \x01(\tR\x13confirmationVersion\x12F\n" +
+	"\abuckets\x18\x02 \x03(\v2,.academic.ranking.v1.RankingClassScoreBucketR\abuckets2\xf1\x0f\n" +
 	"\x16AcademicRankingService\x12r\n" +
-	"\x11GetRankingOptions\x12-.academic.ranking.v1.GetRankingOptionsRequest\x1a..academic.ranking.v1.GetRankingOptionsResponse\x12u\n" +
+	"\x11GetRankingOptions\x12-.academic.ranking.v1.GetRankingOptionsRequest\x1a..academic.ranking.v1.GetRankingOptionsResponse\x12x\n" +
+	"\x13GetRankingOptionsV2\x12/.academic.ranking.v1.GetRankingOptionsV2Request\x1a0.academic.ranking.v1.GetRankingOptionsV2Response\x12o\n" +
+	"\x10ComputeRankingV2\x12,.academic.ranking.v1.ComputeRankingV2Request\x1a-.academic.ranking.v1.ComputeRankingV2Response\x12u\n" +
+	"\x12PreviewRuleMatches\x12..academic.ranking.v1.PreviewRuleMatchesRequest\x1a/.academic.ranking.v1.PreviewRuleMatchesResponse\x12\x93\x01\n" +
+	"\x1cInspectAuthorizedMemberTrace\x128.academic.ranking.v1.InspectAuthorizedMemberTraceRequest\x1a9.academic.ranking.v1.InspectAuthorizedMemberTraceResponse\x12\x8a\x01\n" +
+	"\x19ApplyRankingClassSnapshot\x125.academic.ranking.v1.ApplyRankingClassSnapshotRequest\x1a6.academic.ranking.v1.ApplyRankingClassSnapshotResponse\x12\x93\x01\n" +
+	"\x1cGetCustomClassRankingOptions\x128.academic.ranking.v1.GetCustomClassRankingOptionsRequest\x1a9.academic.ranking.v1.GetCustomClassRankingOptionsResponse\x12\x8a\x01\n" +
+	"\x19ComputeCustomClassRanking\x125.academic.ranking.v1.ComputeCustomClassRankingRequest\x1a6.academic.ranking.v1.ComputeCustomClassRankingResponse\x12\x93\x01\n" +
+	"\x1cGetCustomClassRankingSummary\x128.academic.ranking.v1.GetCustomClassRankingSummaryRequest\x1a9.academic.ranking.v1.GetCustomClassRankingSummaryResponse\x12u\n" +
 	"\x12ListRankingCourses\x12..academic.ranking.v1.ListRankingCoursesRequest\x1a/.academic.ranking.v1.ListRankingCoursesResponse\x12i\n" +
 	"\x0ePrepareRanking\x12*.academic.ranking.v1.PrepareRankingRequest\x1a+.academic.ranking.v1.PrepareRankingResponse\x12i\n" +
 	"\x0eComputeRanking\x12*.academic.ranking.v1.ComputeRankingRequest\x1a+.academic.ranking.v1.ComputeRankingResponse\x12i\n" +
@@ -3234,121 +6976,246 @@ func file_academic_ranking_v1_ranking_proto_rawDescGZIP() []byte {
 	return file_academic_ranking_v1_ranking_proto_rawDescData
 }
 
-var file_academic_ranking_v1_ranking_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
+var file_academic_ranking_v1_ranking_proto_msgTypes = make([]protoimpl.MessageInfo, 81)
 var file_academic_ranking_v1_ranking_proto_goTypes = []any{
-	(*RankingSubject)(nil),                    // 0: academic.ranking.v1.RankingSubject
-	(*ActualMajorValidation)(nil),             // 1: academic.ranking.v1.ActualMajorValidation
-	(*RankingPolicy)(nil),                     // 2: academic.ranking.v1.RankingPolicy
-	(*PopulationScope)(nil),                   // 3: academic.ranking.v1.PopulationScope
-	(*CourseScope)(nil),                       // 4: academic.ranking.v1.CourseScope
-	(*RankingScope)(nil),                      // 5: academic.ranking.v1.RankingScope
-	(*PeriodSelection)(nil),                   // 6: academic.ranking.v1.PeriodSelection
-	(*AttemptRules)(nil),                      // 7: academic.ranking.v1.AttemptRules
-	(*CourseTypeRule)(nil),                    // 8: academic.ranking.v1.CourseTypeRule
-	(*CourseTypeOverride)(nil),                // 9: academic.ranking.v1.CourseTypeOverride
-	(*CourseTypeMerge)(nil),                   // 10: academic.ranking.v1.CourseTypeMerge
-	(*RankingRuleSet)(nil),                    // 11: academic.ranking.v1.RankingRuleSet
-	(*RankingVersions)(nil),                   // 12: academic.ranking.v1.RankingVersions
-	(*PopulationSummary)(nil),                 // 13: academic.ranking.v1.PopulationSummary
-	(*StudentProfile)(nil),                    // 14: academic.ranking.v1.StudentProfile
-	(*TermOption)(nil),                        // 15: academic.ranking.v1.TermOption
-	(*CourseTypeOption)(nil),                  // 16: academic.ranking.v1.CourseTypeOption
-	(*RankingCourse)(nil),                     // 17: academic.ranking.v1.RankingCourse
-	(*GetRankingOptionsRequest)(nil),          // 18: academic.ranking.v1.GetRankingOptionsRequest
-	(*GetRankingOptionsResponse)(nil),         // 19: academic.ranking.v1.GetRankingOptionsResponse
-	(*ListRankingCoursesRequest)(nil),         // 20: academic.ranking.v1.ListRankingCoursesRequest
-	(*ListRankingCoursesResponse)(nil),        // 21: academic.ranking.v1.ListRankingCoursesResponse
-	(*PrepareRankingRequest)(nil),             // 22: academic.ranking.v1.PrepareRankingRequest
-	(*PrepareRankingResponse)(nil),            // 23: academic.ranking.v1.PrepareRankingResponse
-	(*ComputeRankingRequest)(nil),             // 24: academic.ranking.v1.ComputeRankingRequest
-	(*ExclusionCount)(nil),                    // 25: academic.ranking.v1.ExclusionCount
-	(*CourseExplanation)(nil),                 // 26: academic.ranking.v1.CourseExplanation
-	(*ComputeRankingResponse)(nil),            // 27: academic.ranking.v1.ComputeRankingResponse
-	(*ActualMajorSelection)(nil),              // 28: academic.ranking.v1.ActualMajorSelection
-	(*ActualMajorCandidate)(nil),              // 29: academic.ranking.v1.ActualMajorCandidate
-	(*GetActualMajorRequest)(nil),             // 30: academic.ranking.v1.GetActualMajorRequest
-	(*GetActualMajorResponse)(nil),            // 31: academic.ranking.v1.GetActualMajorResponse
-	(*ListActualMajorCandidatesRequest)(nil),  // 32: academic.ranking.v1.ListActualMajorCandidatesRequest
-	(*ListActualMajorCandidatesResponse)(nil), // 33: academic.ranking.v1.ListActualMajorCandidatesResponse
-	(*SaveActualMajorRequest)(nil),            // 34: academic.ranking.v1.SaveActualMajorRequest
-	(*SaveActualMajorResponse)(nil),           // 35: academic.ranking.v1.SaveActualMajorResponse
-	(*RebuildProjectionRequest)(nil),          // 36: academic.ranking.v1.RebuildProjectionRequest
-	(*RebuildProjectionResponse)(nil),         // 37: academic.ranking.v1.RebuildProjectionResponse
-	(*timestamppb.Timestamp)(nil),             // 38: google.protobuf.Timestamp
+	(*RankingSubject)(nil),                       // 0: academic.ranking.v1.RankingSubject
+	(*ActualMajorValidation)(nil),                // 1: academic.ranking.v1.ActualMajorValidation
+	(*RankingPolicy)(nil),                        // 2: academic.ranking.v1.RankingPolicy
+	(*RankingReferenceAccessV2)(nil),             // 3: academic.ranking.v1.RankingReferenceAccessV2
+	(*PopulationScope)(nil),                      // 4: academic.ranking.v1.PopulationScope
+	(*CourseScope)(nil),                          // 5: academic.ranking.v1.CourseScope
+	(*RankingScope)(nil),                         // 6: academic.ranking.v1.RankingScope
+	(*PeriodSelection)(nil),                      // 7: academic.ranking.v1.PeriodSelection
+	(*AttemptRules)(nil),                         // 8: academic.ranking.v1.AttemptRules
+	(*CourseTypeRule)(nil),                       // 9: academic.ranking.v1.CourseTypeRule
+	(*CourseTypeOverride)(nil),                   // 10: academic.ranking.v1.CourseTypeOverride
+	(*CourseTypeMerge)(nil),                      // 11: academic.ranking.v1.CourseTypeMerge
+	(*RankingRuleSet)(nil),                       // 12: academic.ranking.v1.RankingRuleSet
+	(*RankingVersions)(nil),                      // 13: academic.ranking.v1.RankingVersions
+	(*PopulationSummary)(nil),                    // 14: academic.ranking.v1.PopulationSummary
+	(*StudentProfile)(nil),                       // 15: academic.ranking.v1.StudentProfile
+	(*TermOption)(nil),                           // 16: academic.ranking.v1.TermOption
+	(*CourseTypeOption)(nil),                     // 17: academic.ranking.v1.CourseTypeOption
+	(*RankingCourse)(nil),                        // 18: academic.ranking.v1.RankingCourse
+	(*GetRankingOptionsRequest)(nil),             // 19: academic.ranking.v1.GetRankingOptionsRequest
+	(*GetRankingOptionsResponse)(nil),            // 20: academic.ranking.v1.GetRankingOptionsResponse
+	(*ListRankingCoursesRequest)(nil),            // 21: academic.ranking.v1.ListRankingCoursesRequest
+	(*ListRankingCoursesResponse)(nil),           // 22: academic.ranking.v1.ListRankingCoursesResponse
+	(*PrepareRankingRequest)(nil),                // 23: academic.ranking.v1.PrepareRankingRequest
+	(*PrepareRankingResponse)(nil),               // 24: academic.ranking.v1.PrepareRankingResponse
+	(*ComputeRankingRequest)(nil),                // 25: academic.ranking.v1.ComputeRankingRequest
+	(*ExclusionCount)(nil),                       // 26: academic.ranking.v1.ExclusionCount
+	(*CourseExplanation)(nil),                    // 27: academic.ranking.v1.CourseExplanation
+	(*ComputeRankingResponse)(nil),               // 28: academic.ranking.v1.ComputeRankingResponse
+	(*ActualMajorSelection)(nil),                 // 29: academic.ranking.v1.ActualMajorSelection
+	(*ActualMajorCandidate)(nil),                 // 30: academic.ranking.v1.ActualMajorCandidate
+	(*GetActualMajorRequest)(nil),                // 31: academic.ranking.v1.GetActualMajorRequest
+	(*GetActualMajorResponse)(nil),               // 32: academic.ranking.v1.GetActualMajorResponse
+	(*ListActualMajorCandidatesRequest)(nil),     // 33: academic.ranking.v1.ListActualMajorCandidatesRequest
+	(*ListActualMajorCandidatesResponse)(nil),    // 34: academic.ranking.v1.ListActualMajorCandidatesResponse
+	(*SaveActualMajorRequest)(nil),               // 35: academic.ranking.v1.SaveActualMajorRequest
+	(*SaveActualMajorResponse)(nil),              // 36: academic.ranking.v1.SaveActualMajorResponse
+	(*RebuildProjectionRequest)(nil),             // 37: academic.ranking.v1.RebuildProjectionRequest
+	(*RebuildProjectionResponse)(nil),            // 38: academic.ranking.v1.RebuildProjectionResponse
+	(*CourseMatcher)(nil),                        // 39: academic.ranking.v1.CourseMatcher
+	(*MatchCondition)(nil),                       // 40: academic.ranking.v1.MatchCondition
+	(*CourseGroupRule)(nil),                      // 41: academic.ranking.v1.CourseGroupRule
+	(*CourseGroupPolicy)(nil),                    // 42: academic.ranking.v1.CourseGroupPolicy
+	(*ReferenceSpec)(nil),                        // 43: academic.ranking.v1.ReferenceSpec
+	(*ScoreValueResolver)(nil),                   // 44: academic.ranking.v1.ScoreValueResolver
+	(*ScoreMappingRule)(nil),                     // 45: academic.ranking.v1.ScoreMappingRule
+	(*DifficultyModifierConfig)(nil),             // 46: academic.ranking.v1.DifficultyModifierConfig
+	(*BonusTerm)(nil),                            // 47: academic.ranking.v1.BonusTerm
+	(*CurriculumBinding)(nil),                    // 48: academic.ranking.v1.CurriculumBinding
+	(*CourseGroupOverride)(nil),                  // 49: academic.ranking.v1.CourseGroupOverride
+	(*AttemptRulesV2)(nil),                       // 50: academic.ranking.v1.AttemptRulesV2
+	(*RankingRuleSetV2)(nil),                     // 51: academic.ranking.v1.RankingRuleSetV2
+	(*RankingPresetV2)(nil),                      // 52: academic.ranking.v1.RankingPresetV2
+	(*GetRankingOptionsV2Request)(nil),           // 53: academic.ranking.v1.GetRankingOptionsV2Request
+	(*GetRankingOptionsV2Response)(nil),          // 54: academic.ranking.v1.GetRankingOptionsV2Response
+	(*ComputeRankingV2Request)(nil),              // 55: academic.ranking.v1.ComputeRankingV2Request
+	(*RankingFormulaOperandV2)(nil),              // 56: academic.ranking.v1.RankingFormulaOperandV2
+	(*RankingFormulaStepV2)(nil),                 // 57: academic.ranking.v1.RankingFormulaStepV2
+	(*RankingCourseTraceV2)(nil),                 // 58: academic.ranking.v1.RankingCourseTraceV2
+	(*ComputeRankingV2Response)(nil),             // 59: academic.ranking.v1.ComputeRankingV2Response
+	(*PreviewRuleMatchesRequest)(nil),            // 60: academic.ranking.v1.PreviewRuleMatchesRequest
+	(*RankingRuleMatch)(nil),                     // 61: academic.ranking.v1.RankingRuleMatch
+	(*PreviewRuleMatchesResponse)(nil),           // 62: academic.ranking.v1.PreviewRuleMatchesResponse
+	(*InspectAuthorizedMemberTraceRequest)(nil),  // 63: academic.ranking.v1.InspectAuthorizedMemberTraceRequest
+	(*InspectAuthorizedMemberTraceResponse)(nil), // 64: academic.ranking.v1.InspectAuthorizedMemberTraceResponse
+	(*RankingCurriculumProjectionV2)(nil),        // 65: academic.ranking.v1.RankingCurriculumProjectionV2
+	(*RankingClassProjectionMember)(nil),         // 66: academic.ranking.v1.RankingClassProjectionMember
+	(*ApplyRankingClassSnapshotRequest)(nil),     // 67: academic.ranking.v1.ApplyRankingClassSnapshotRequest
+	(*ApplyRankingClassSnapshotResponse)(nil),    // 68: academic.ranking.v1.ApplyRankingClassSnapshotResponse
+	(*RankingCurriculumConflictV2)(nil),          // 69: academic.ranking.v1.RankingCurriculumConflictV2
+	(*ClassRankingContext)(nil),                  // 70: academic.ranking.v1.ClassRankingContext
+	(*GetCustomClassRankingOptionsRequest)(nil),  // 71: academic.ranking.v1.GetCustomClassRankingOptionsRequest
+	(*GetCustomClassRankingOptionsResponse)(nil), // 72: academic.ranking.v1.GetCustomClassRankingOptionsResponse
+	(*ComputeCustomClassRankingRequest)(nil),     // 73: academic.ranking.v1.ComputeCustomClassRankingRequest
+	(*ComputeCustomClassRankingResponse)(nil),    // 74: academic.ranking.v1.ComputeCustomClassRankingResponse
+	(*GetCustomClassRankingSummaryRequest)(nil),  // 75: academic.ranking.v1.GetCustomClassRankingSummaryRequest
+	(*RankingClassScoreBucket)(nil),              // 76: academic.ranking.v1.RankingClassScoreBucket
+	(*GetCustomClassRankingSummaryResponse)(nil), // 77: academic.ranking.v1.GetCustomClassRankingSummaryResponse
+	nil,                           // 78: academic.ranking.v1.RankingVersions.ReferenceVersionsEntry
+	nil,                           // 79: academic.ranking.v1.GetRankingOptionsV2Response.ReferenceReadyVersionsEntry
+	nil,                           // 80: academic.ranking.v1.ComputeRankingV2Request.ConfirmedReferenceVersionsEntry
+	(*timestamppb.Timestamp)(nil), // 81: google.protobuf.Timestamp
 }
 var file_academic_ranking_v1_ranking_proto_depIdxs = []int32{
-	1,  // 0: academic.ranking.v1.RankingPolicy.actual_major:type_name -> academic.ranking.v1.ActualMajorValidation
-	3,  // 1: academic.ranking.v1.RankingScope.population:type_name -> academic.ranking.v1.PopulationScope
-	4,  // 2: academic.ranking.v1.RankingScope.course:type_name -> academic.ranking.v1.CourseScope
-	6,  // 3: academic.ranking.v1.RankingRuleSet.period:type_name -> academic.ranking.v1.PeriodSelection
-	8,  // 4: academic.ranking.v1.RankingRuleSet.course_types:type_name -> academic.ranking.v1.CourseTypeRule
-	7,  // 5: academic.ranking.v1.RankingRuleSet.attempts:type_name -> academic.ranking.v1.AttemptRules
-	9,  // 6: academic.ranking.v1.RankingRuleSet.type_overrides:type_name -> academic.ranking.v1.CourseTypeOverride
-	10, // 7: academic.ranking.v1.RankingRuleSet.type_merges:type_name -> academic.ranking.v1.CourseTypeMerge
-	38, // 8: academic.ranking.v1.StudentProfile.observed_at:type_name -> google.protobuf.Timestamp
-	0,  // 9: academic.ranking.v1.GetRankingOptionsRequest.subject:type_name -> academic.ranking.v1.RankingSubject
-	2,  // 10: academic.ranking.v1.GetRankingOptionsRequest.policy:type_name -> academic.ranking.v1.RankingPolicy
-	5,  // 11: academic.ranking.v1.GetRankingOptionsRequest.scope:type_name -> academic.ranking.v1.RankingScope
-	6,  // 12: academic.ranking.v1.GetRankingOptionsRequest.period:type_name -> academic.ranking.v1.PeriodSelection
-	13, // 13: academic.ranking.v1.GetRankingOptionsResponse.population:type_name -> academic.ranking.v1.PopulationSummary
-	14, // 14: academic.ranking.v1.GetRankingOptionsResponse.profile:type_name -> academic.ranking.v1.StudentProfile
-	15, // 15: academic.ranking.v1.GetRankingOptionsResponse.terms:type_name -> academic.ranking.v1.TermOption
-	16, // 16: academic.ranking.v1.GetRankingOptionsResponse.course_types:type_name -> academic.ranking.v1.CourseTypeOption
-	11, // 17: academic.ranking.v1.GetRankingOptionsResponse.defaults:type_name -> academic.ranking.v1.RankingRuleSet
-	12, // 18: academic.ranking.v1.GetRankingOptionsResponse.versions:type_name -> academic.ranking.v1.RankingVersions
-	6,  // 19: academic.ranking.v1.GetRankingOptionsResponse.resolved_period:type_name -> academic.ranking.v1.PeriodSelection
-	17, // 20: academic.ranking.v1.GetRankingOptionsResponse.visible_courses:type_name -> academic.ranking.v1.RankingCourse
-	0,  // 21: academic.ranking.v1.ListRankingCoursesRequest.subject:type_name -> academic.ranking.v1.RankingSubject
-	2,  // 22: academic.ranking.v1.ListRankingCoursesRequest.policy:type_name -> academic.ranking.v1.RankingPolicy
-	5,  // 23: academic.ranking.v1.ListRankingCoursesRequest.scope:type_name -> academic.ranking.v1.RankingScope
-	6,  // 24: academic.ranking.v1.ListRankingCoursesRequest.period:type_name -> academic.ranking.v1.PeriodSelection
-	17, // 25: academic.ranking.v1.ListRankingCoursesResponse.courses:type_name -> academic.ranking.v1.RankingCourse
-	12, // 26: academic.ranking.v1.ListRankingCoursesResponse.versions:type_name -> academic.ranking.v1.RankingVersions
-	0,  // 27: academic.ranking.v1.PrepareRankingRequest.subject:type_name -> academic.ranking.v1.RankingSubject
-	2,  // 28: academic.ranking.v1.PrepareRankingRequest.policy:type_name -> academic.ranking.v1.RankingPolicy
-	5,  // 29: academic.ranking.v1.PrepareRankingRequest.scope:type_name -> academic.ranking.v1.RankingScope
-	11, // 30: academic.ranking.v1.PrepareRankingRequest.rules:type_name -> academic.ranking.v1.RankingRuleSet
-	27, // 31: academic.ranking.v1.PrepareRankingResponse.reused_result:type_name -> academic.ranking.v1.ComputeRankingResponse
-	0,  // 32: academic.ranking.v1.ComputeRankingRequest.subject:type_name -> academic.ranking.v1.RankingSubject
-	2,  // 33: academic.ranking.v1.ComputeRankingRequest.policy:type_name -> academic.ranking.v1.RankingPolicy
-	5,  // 34: academic.ranking.v1.ComputeRankingRequest.scope:type_name -> academic.ranking.v1.RankingScope
-	11, // 35: academic.ranking.v1.ComputeRankingRequest.rules:type_name -> academic.ranking.v1.RankingRuleSet
-	25, // 36: academic.ranking.v1.ComputeRankingResponse.exclusions:type_name -> academic.ranking.v1.ExclusionCount
-	26, // 37: academic.ranking.v1.ComputeRankingResponse.courses:type_name -> academic.ranking.v1.CourseExplanation
-	12, // 38: academic.ranking.v1.ComputeRankingResponse.versions:type_name -> academic.ranking.v1.RankingVersions
-	38, // 39: academic.ranking.v1.ComputeRankingResponse.data_cutoff:type_name -> google.protobuf.Timestamp
-	13, // 40: academic.ranking.v1.ComputeRankingResponse.population:type_name -> academic.ranking.v1.PopulationSummary
-	38, // 41: academic.ranking.v1.ActualMajorSelection.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 42: academic.ranking.v1.GetActualMajorRequest.subject:type_name -> academic.ranking.v1.RankingSubject
-	2,  // 43: academic.ranking.v1.GetActualMajorRequest.policy:type_name -> academic.ranking.v1.RankingPolicy
-	28, // 44: academic.ranking.v1.GetActualMajorResponse.selection:type_name -> academic.ranking.v1.ActualMajorSelection
-	0,  // 45: academic.ranking.v1.ListActualMajorCandidatesRequest.subject:type_name -> academic.ranking.v1.RankingSubject
-	2,  // 46: academic.ranking.v1.ListActualMajorCandidatesRequest.policy:type_name -> academic.ranking.v1.RankingPolicy
-	29, // 47: academic.ranking.v1.ListActualMajorCandidatesResponse.candidates:type_name -> academic.ranking.v1.ActualMajorCandidate
-	0,  // 48: academic.ranking.v1.SaveActualMajorRequest.subject:type_name -> academic.ranking.v1.RankingSubject
-	2,  // 49: academic.ranking.v1.SaveActualMajorRequest.policy:type_name -> academic.ranking.v1.RankingPolicy
-	28, // 50: academic.ranking.v1.SaveActualMajorResponse.selection:type_name -> academic.ranking.v1.ActualMajorSelection
-	18, // 51: academic.ranking.v1.AcademicRankingService.GetRankingOptions:input_type -> academic.ranking.v1.GetRankingOptionsRequest
-	20, // 52: academic.ranking.v1.AcademicRankingService.ListRankingCourses:input_type -> academic.ranking.v1.ListRankingCoursesRequest
-	22, // 53: academic.ranking.v1.AcademicRankingService.PrepareRanking:input_type -> academic.ranking.v1.PrepareRankingRequest
-	24, // 54: academic.ranking.v1.AcademicRankingService.ComputeRanking:input_type -> academic.ranking.v1.ComputeRankingRequest
-	30, // 55: academic.ranking.v1.AcademicRankingService.GetActualMajor:input_type -> academic.ranking.v1.GetActualMajorRequest
-	32, // 56: academic.ranking.v1.AcademicRankingService.ListActualMajorCandidates:input_type -> academic.ranking.v1.ListActualMajorCandidatesRequest
-	34, // 57: academic.ranking.v1.AcademicRankingService.SaveActualMajor:input_type -> academic.ranking.v1.SaveActualMajorRequest
-	36, // 58: academic.ranking.v1.AcademicRankingService.RebuildProjection:input_type -> academic.ranking.v1.RebuildProjectionRequest
-	19, // 59: academic.ranking.v1.AcademicRankingService.GetRankingOptions:output_type -> academic.ranking.v1.GetRankingOptionsResponse
-	21, // 60: academic.ranking.v1.AcademicRankingService.ListRankingCourses:output_type -> academic.ranking.v1.ListRankingCoursesResponse
-	23, // 61: academic.ranking.v1.AcademicRankingService.PrepareRanking:output_type -> academic.ranking.v1.PrepareRankingResponse
-	27, // 62: academic.ranking.v1.AcademicRankingService.ComputeRanking:output_type -> academic.ranking.v1.ComputeRankingResponse
-	31, // 63: academic.ranking.v1.AcademicRankingService.GetActualMajor:output_type -> academic.ranking.v1.GetActualMajorResponse
-	33, // 64: academic.ranking.v1.AcademicRankingService.ListActualMajorCandidates:output_type -> academic.ranking.v1.ListActualMajorCandidatesResponse
-	35, // 65: academic.ranking.v1.AcademicRankingService.SaveActualMajor:output_type -> academic.ranking.v1.SaveActualMajorResponse
-	37, // 66: academic.ranking.v1.AcademicRankingService.RebuildProjection:output_type -> academic.ranking.v1.RebuildProjectionResponse
-	59, // [59:67] is the sub-list for method output_type
-	51, // [51:59] is the sub-list for method input_type
-	51, // [51:51] is the sub-list for extension type_name
-	51, // [51:51] is the sub-list for extension extendee
-	0,  // [0:51] is the sub-list for field type_name
+	1,   // 0: academic.ranking.v1.RankingPolicy.actual_major:type_name -> academic.ranking.v1.ActualMajorValidation
+	3,   // 1: academic.ranking.v1.RankingPolicy.reference_access_v2:type_name -> academic.ranking.v1.RankingReferenceAccessV2
+	4,   // 2: academic.ranking.v1.RankingScope.population:type_name -> academic.ranking.v1.PopulationScope
+	5,   // 3: academic.ranking.v1.RankingScope.course:type_name -> academic.ranking.v1.CourseScope
+	7,   // 4: academic.ranking.v1.RankingRuleSet.period:type_name -> academic.ranking.v1.PeriodSelection
+	9,   // 5: academic.ranking.v1.RankingRuleSet.course_types:type_name -> academic.ranking.v1.CourseTypeRule
+	8,   // 6: academic.ranking.v1.RankingRuleSet.attempts:type_name -> academic.ranking.v1.AttemptRules
+	10,  // 7: academic.ranking.v1.RankingRuleSet.type_overrides:type_name -> academic.ranking.v1.CourseTypeOverride
+	11,  // 8: academic.ranking.v1.RankingRuleSet.type_merges:type_name -> academic.ranking.v1.CourseTypeMerge
+	78,  // 9: academic.ranking.v1.RankingVersions.reference_versions:type_name -> academic.ranking.v1.RankingVersions.ReferenceVersionsEntry
+	81,  // 10: academic.ranking.v1.StudentProfile.observed_at:type_name -> google.protobuf.Timestamp
+	0,   // 11: academic.ranking.v1.GetRankingOptionsRequest.subject:type_name -> academic.ranking.v1.RankingSubject
+	2,   // 12: academic.ranking.v1.GetRankingOptionsRequest.policy:type_name -> academic.ranking.v1.RankingPolicy
+	6,   // 13: academic.ranking.v1.GetRankingOptionsRequest.scope:type_name -> academic.ranking.v1.RankingScope
+	7,   // 14: academic.ranking.v1.GetRankingOptionsRequest.period:type_name -> academic.ranking.v1.PeriodSelection
+	14,  // 15: academic.ranking.v1.GetRankingOptionsResponse.population:type_name -> academic.ranking.v1.PopulationSummary
+	15,  // 16: academic.ranking.v1.GetRankingOptionsResponse.profile:type_name -> academic.ranking.v1.StudentProfile
+	16,  // 17: academic.ranking.v1.GetRankingOptionsResponse.terms:type_name -> academic.ranking.v1.TermOption
+	17,  // 18: academic.ranking.v1.GetRankingOptionsResponse.course_types:type_name -> academic.ranking.v1.CourseTypeOption
+	12,  // 19: academic.ranking.v1.GetRankingOptionsResponse.defaults:type_name -> academic.ranking.v1.RankingRuleSet
+	13,  // 20: academic.ranking.v1.GetRankingOptionsResponse.versions:type_name -> academic.ranking.v1.RankingVersions
+	7,   // 21: academic.ranking.v1.GetRankingOptionsResponse.resolved_period:type_name -> academic.ranking.v1.PeriodSelection
+	18,  // 22: academic.ranking.v1.GetRankingOptionsResponse.visible_courses:type_name -> academic.ranking.v1.RankingCourse
+	0,   // 23: academic.ranking.v1.ListRankingCoursesRequest.subject:type_name -> academic.ranking.v1.RankingSubject
+	2,   // 24: academic.ranking.v1.ListRankingCoursesRequest.policy:type_name -> academic.ranking.v1.RankingPolicy
+	6,   // 25: academic.ranking.v1.ListRankingCoursesRequest.scope:type_name -> academic.ranking.v1.RankingScope
+	7,   // 26: academic.ranking.v1.ListRankingCoursesRequest.period:type_name -> academic.ranking.v1.PeriodSelection
+	18,  // 27: academic.ranking.v1.ListRankingCoursesResponse.courses:type_name -> academic.ranking.v1.RankingCourse
+	13,  // 28: academic.ranking.v1.ListRankingCoursesResponse.versions:type_name -> academic.ranking.v1.RankingVersions
+	0,   // 29: academic.ranking.v1.PrepareRankingRequest.subject:type_name -> academic.ranking.v1.RankingSubject
+	2,   // 30: academic.ranking.v1.PrepareRankingRequest.policy:type_name -> academic.ranking.v1.RankingPolicy
+	6,   // 31: academic.ranking.v1.PrepareRankingRequest.scope:type_name -> academic.ranking.v1.RankingScope
+	12,  // 32: academic.ranking.v1.PrepareRankingRequest.rules:type_name -> academic.ranking.v1.RankingRuleSet
+	28,  // 33: academic.ranking.v1.PrepareRankingResponse.reused_result:type_name -> academic.ranking.v1.ComputeRankingResponse
+	0,   // 34: academic.ranking.v1.ComputeRankingRequest.subject:type_name -> academic.ranking.v1.RankingSubject
+	2,   // 35: academic.ranking.v1.ComputeRankingRequest.policy:type_name -> academic.ranking.v1.RankingPolicy
+	6,   // 36: academic.ranking.v1.ComputeRankingRequest.scope:type_name -> academic.ranking.v1.RankingScope
+	12,  // 37: academic.ranking.v1.ComputeRankingRequest.rules:type_name -> academic.ranking.v1.RankingRuleSet
+	26,  // 38: academic.ranking.v1.ComputeRankingResponse.exclusions:type_name -> academic.ranking.v1.ExclusionCount
+	27,  // 39: academic.ranking.v1.ComputeRankingResponse.courses:type_name -> academic.ranking.v1.CourseExplanation
+	13,  // 40: academic.ranking.v1.ComputeRankingResponse.versions:type_name -> academic.ranking.v1.RankingVersions
+	81,  // 41: academic.ranking.v1.ComputeRankingResponse.data_cutoff:type_name -> google.protobuf.Timestamp
+	14,  // 42: academic.ranking.v1.ComputeRankingResponse.population:type_name -> academic.ranking.v1.PopulationSummary
+	81,  // 43: academic.ranking.v1.ActualMajorSelection.updated_at:type_name -> google.protobuf.Timestamp
+	0,   // 44: academic.ranking.v1.GetActualMajorRequest.subject:type_name -> academic.ranking.v1.RankingSubject
+	2,   // 45: academic.ranking.v1.GetActualMajorRequest.policy:type_name -> academic.ranking.v1.RankingPolicy
+	29,  // 46: academic.ranking.v1.GetActualMajorResponse.selection:type_name -> academic.ranking.v1.ActualMajorSelection
+	0,   // 47: academic.ranking.v1.ListActualMajorCandidatesRequest.subject:type_name -> academic.ranking.v1.RankingSubject
+	2,   // 48: academic.ranking.v1.ListActualMajorCandidatesRequest.policy:type_name -> academic.ranking.v1.RankingPolicy
+	30,  // 49: academic.ranking.v1.ListActualMajorCandidatesResponse.candidates:type_name -> academic.ranking.v1.ActualMajorCandidate
+	0,   // 50: academic.ranking.v1.SaveActualMajorRequest.subject:type_name -> academic.ranking.v1.RankingSubject
+	2,   // 51: academic.ranking.v1.SaveActualMajorRequest.policy:type_name -> academic.ranking.v1.RankingPolicy
+	29,  // 52: academic.ranking.v1.SaveActualMajorResponse.selection:type_name -> academic.ranking.v1.ActualMajorSelection
+	40,  // 53: academic.ranking.v1.CourseMatcher.match_any:type_name -> academic.ranking.v1.MatchCondition
+	40,  // 54: academic.ranking.v1.CourseMatcher.exclude_any:type_name -> academic.ranking.v1.MatchCondition
+	39,  // 55: academic.ranking.v1.CourseGroupRule.matcher:type_name -> academic.ranking.v1.CourseMatcher
+	44,  // 56: academic.ranking.v1.ReferenceSpec.fallback:type_name -> academic.ranking.v1.ScoreValueResolver
+	43,  // 57: academic.ranking.v1.ScoreValueResolver.reference:type_name -> academic.ranking.v1.ReferenceSpec
+	39,  // 58: academic.ranking.v1.ScoreMappingRule.course_matcher:type_name -> academic.ranking.v1.CourseMatcher
+	44,  // 59: academic.ranking.v1.ScoreMappingRule.resolve:type_name -> academic.ranking.v1.ScoreValueResolver
+	43,  // 60: academic.ranking.v1.DifficultyModifierConfig.average_source:type_name -> academic.ranking.v1.ReferenceSpec
+	7,   // 61: academic.ranking.v1.RankingRuleSetV2.period:type_name -> academic.ranking.v1.PeriodSelection
+	48,  // 62: academic.ranking.v1.RankingRuleSetV2.curriculum:type_name -> academic.ranking.v1.CurriculumBinding
+	41,  // 63: academic.ranking.v1.RankingRuleSetV2.group_rules:type_name -> academic.ranking.v1.CourseGroupRule
+	42,  // 64: academic.ranking.v1.RankingRuleSetV2.group_policies:type_name -> academic.ranking.v1.CourseGroupPolicy
+	49,  // 65: academic.ranking.v1.RankingRuleSetV2.course_overrides:type_name -> academic.ranking.v1.CourseGroupOverride
+	50,  // 66: academic.ranking.v1.RankingRuleSetV2.attempts:type_name -> academic.ranking.v1.AttemptRulesV2
+	45,  // 67: academic.ranking.v1.RankingRuleSetV2.score_mappings:type_name -> academic.ranking.v1.ScoreMappingRule
+	46,  // 68: academic.ranking.v1.RankingRuleSetV2.difficulty:type_name -> academic.ranking.v1.DifficultyModifierConfig
+	47,  // 69: academic.ranking.v1.RankingRuleSetV2.bonus_terms:type_name -> academic.ranking.v1.BonusTerm
+	39,  // 70: academic.ranking.v1.RankingRuleSetV2.excluded_matchers:type_name -> academic.ranking.v1.CourseMatcher
+	51,  // 71: academic.ranking.v1.RankingPresetV2.rules:type_name -> academic.ranking.v1.RankingRuleSetV2
+	0,   // 72: academic.ranking.v1.GetRankingOptionsV2Request.subject:type_name -> academic.ranking.v1.RankingSubject
+	2,   // 73: academic.ranking.v1.GetRankingOptionsV2Request.policy:type_name -> academic.ranking.v1.RankingPolicy
+	6,   // 74: academic.ranking.v1.GetRankingOptionsV2Request.scope:type_name -> academic.ranking.v1.RankingScope
+	7,   // 75: academic.ranking.v1.GetRankingOptionsV2Request.period:type_name -> academic.ranking.v1.PeriodSelection
+	52,  // 76: academic.ranking.v1.GetRankingOptionsV2Response.presets:type_name -> academic.ranking.v1.RankingPresetV2
+	7,   // 77: academic.ranking.v1.GetRankingOptionsV2Response.resolved_period:type_name -> academic.ranking.v1.PeriodSelection
+	16,  // 78: academic.ranking.v1.GetRankingOptionsV2Response.terms:type_name -> academic.ranking.v1.TermOption
+	18,  // 79: academic.ranking.v1.GetRankingOptionsV2Response.visible_courses:type_name -> academic.ranking.v1.RankingCourse
+	79,  // 80: academic.ranking.v1.GetRankingOptionsV2Response.reference_ready_versions:type_name -> academic.ranking.v1.GetRankingOptionsV2Response.ReferenceReadyVersionsEntry
+	0,   // 81: academic.ranking.v1.ComputeRankingV2Request.subject:type_name -> academic.ranking.v1.RankingSubject
+	2,   // 82: academic.ranking.v1.ComputeRankingV2Request.policy:type_name -> academic.ranking.v1.RankingPolicy
+	6,   // 83: academic.ranking.v1.ComputeRankingV2Request.scope:type_name -> academic.ranking.v1.RankingScope
+	51,  // 84: academic.ranking.v1.ComputeRankingV2Request.rules_v2:type_name -> academic.ranking.v1.RankingRuleSetV2
+	80,  // 85: academic.ranking.v1.ComputeRankingV2Request.confirmed_reference_versions:type_name -> academic.ranking.v1.ComputeRankingV2Request.ConfirmedReferenceVersionsEntry
+	65,  // 86: academic.ranking.v1.ComputeRankingV2Request.curriculum_projection:type_name -> academic.ranking.v1.RankingCurriculumProjectionV2
+	56,  // 87: academic.ranking.v1.RankingFormulaStepV2.operands:type_name -> academic.ranking.v1.RankingFormulaOperandV2
+	27,  // 88: academic.ranking.v1.RankingCourseTraceV2.course:type_name -> academic.ranking.v1.CourseExplanation
+	57,  // 89: academic.ranking.v1.RankingCourseTraceV2.steps:type_name -> academic.ranking.v1.RankingFormulaStepV2
+	58,  // 90: academic.ranking.v1.ComputeRankingV2Response.courses:type_name -> academic.ranking.v1.RankingCourseTraceV2
+	57,  // 91: academic.ranking.v1.ComputeRankingV2Response.formula_steps:type_name -> academic.ranking.v1.RankingFormulaStepV2
+	26,  // 92: academic.ranking.v1.ComputeRankingV2Response.exclusions:type_name -> academic.ranking.v1.ExclusionCount
+	13,  // 93: academic.ranking.v1.ComputeRankingV2Response.versions:type_name -> academic.ranking.v1.RankingVersions
+	81,  // 94: academic.ranking.v1.ComputeRankingV2Response.data_cutoff:type_name -> google.protobuf.Timestamp
+	0,   // 95: academic.ranking.v1.PreviewRuleMatchesRequest.subject:type_name -> academic.ranking.v1.RankingSubject
+	2,   // 96: academic.ranking.v1.PreviewRuleMatchesRequest.policy:type_name -> academic.ranking.v1.RankingPolicy
+	6,   // 97: academic.ranking.v1.PreviewRuleMatchesRequest.scope:type_name -> academic.ranking.v1.RankingScope
+	51,  // 98: academic.ranking.v1.PreviewRuleMatchesRequest.rules_v2:type_name -> academic.ranking.v1.RankingRuleSetV2
+	65,  // 99: academic.ranking.v1.PreviewRuleMatchesRequest.curriculum_projection:type_name -> academic.ranking.v1.RankingCurriculumProjectionV2
+	61,  // 100: academic.ranking.v1.PreviewRuleMatchesResponse.matches:type_name -> academic.ranking.v1.RankingRuleMatch
+	69,  // 101: academic.ranking.v1.PreviewRuleMatchesResponse.curriculum_conflicts:type_name -> academic.ranking.v1.RankingCurriculumConflictV2
+	0,   // 102: academic.ranking.v1.InspectAuthorizedMemberTraceRequest.target:type_name -> academic.ranking.v1.RankingSubject
+	51,  // 103: academic.ranking.v1.InspectAuthorizedMemberTraceRequest.rules_v2:type_name -> academic.ranking.v1.RankingRuleSetV2
+	2,   // 104: academic.ranking.v1.InspectAuthorizedMemberTraceRequest.policy:type_name -> academic.ranking.v1.RankingPolicy
+	58,  // 105: academic.ranking.v1.InspectAuthorizedMemberTraceResponse.courses:type_name -> academic.ranking.v1.RankingCourseTraceV2
+	57,  // 106: academic.ranking.v1.InspectAuthorizedMemberTraceResponse.formula_steps:type_name -> academic.ranking.v1.RankingFormulaStepV2
+	66,  // 107: academic.ranking.v1.ApplyRankingClassSnapshotRequest.members:type_name -> academic.ranking.v1.RankingClassProjectionMember
+	0,   // 108: academic.ranking.v1.ClassRankingContext.subject:type_name -> academic.ranking.v1.RankingSubject
+	51,  // 109: academic.ranking.v1.ClassRankingContext.rules_v2:type_name -> academic.ranking.v1.RankingRuleSetV2
+	2,   // 110: academic.ranking.v1.ClassRankingContext.policy:type_name -> academic.ranking.v1.RankingPolicy
+	66,  // 111: academic.ranking.v1.ClassRankingContext.members:type_name -> academic.ranking.v1.RankingClassProjectionMember
+	70,  // 112: academic.ranking.v1.GetCustomClassRankingOptionsRequest.context:type_name -> academic.ranking.v1.ClassRankingContext
+	70,  // 113: academic.ranking.v1.ComputeCustomClassRankingRequest.context:type_name -> academic.ranking.v1.ClassRankingContext
+	59,  // 114: academic.ranking.v1.ComputeCustomClassRankingResponse.result:type_name -> academic.ranking.v1.ComputeRankingV2Response
+	70,  // 115: academic.ranking.v1.GetCustomClassRankingSummaryRequest.context:type_name -> academic.ranking.v1.ClassRankingContext
+	76,  // 116: academic.ranking.v1.GetCustomClassRankingSummaryResponse.buckets:type_name -> academic.ranking.v1.RankingClassScoreBucket
+	19,  // 117: academic.ranking.v1.AcademicRankingService.GetRankingOptions:input_type -> academic.ranking.v1.GetRankingOptionsRequest
+	53,  // 118: academic.ranking.v1.AcademicRankingService.GetRankingOptionsV2:input_type -> academic.ranking.v1.GetRankingOptionsV2Request
+	55,  // 119: academic.ranking.v1.AcademicRankingService.ComputeRankingV2:input_type -> academic.ranking.v1.ComputeRankingV2Request
+	60,  // 120: academic.ranking.v1.AcademicRankingService.PreviewRuleMatches:input_type -> academic.ranking.v1.PreviewRuleMatchesRequest
+	63,  // 121: academic.ranking.v1.AcademicRankingService.InspectAuthorizedMemberTrace:input_type -> academic.ranking.v1.InspectAuthorizedMemberTraceRequest
+	67,  // 122: academic.ranking.v1.AcademicRankingService.ApplyRankingClassSnapshot:input_type -> academic.ranking.v1.ApplyRankingClassSnapshotRequest
+	71,  // 123: academic.ranking.v1.AcademicRankingService.GetCustomClassRankingOptions:input_type -> academic.ranking.v1.GetCustomClassRankingOptionsRequest
+	73,  // 124: academic.ranking.v1.AcademicRankingService.ComputeCustomClassRanking:input_type -> academic.ranking.v1.ComputeCustomClassRankingRequest
+	75,  // 125: academic.ranking.v1.AcademicRankingService.GetCustomClassRankingSummary:input_type -> academic.ranking.v1.GetCustomClassRankingSummaryRequest
+	21,  // 126: academic.ranking.v1.AcademicRankingService.ListRankingCourses:input_type -> academic.ranking.v1.ListRankingCoursesRequest
+	23,  // 127: academic.ranking.v1.AcademicRankingService.PrepareRanking:input_type -> academic.ranking.v1.PrepareRankingRequest
+	25,  // 128: academic.ranking.v1.AcademicRankingService.ComputeRanking:input_type -> academic.ranking.v1.ComputeRankingRequest
+	31,  // 129: academic.ranking.v1.AcademicRankingService.GetActualMajor:input_type -> academic.ranking.v1.GetActualMajorRequest
+	33,  // 130: academic.ranking.v1.AcademicRankingService.ListActualMajorCandidates:input_type -> academic.ranking.v1.ListActualMajorCandidatesRequest
+	35,  // 131: academic.ranking.v1.AcademicRankingService.SaveActualMajor:input_type -> academic.ranking.v1.SaveActualMajorRequest
+	37,  // 132: academic.ranking.v1.AcademicRankingService.RebuildProjection:input_type -> academic.ranking.v1.RebuildProjectionRequest
+	20,  // 133: academic.ranking.v1.AcademicRankingService.GetRankingOptions:output_type -> academic.ranking.v1.GetRankingOptionsResponse
+	54,  // 134: academic.ranking.v1.AcademicRankingService.GetRankingOptionsV2:output_type -> academic.ranking.v1.GetRankingOptionsV2Response
+	59,  // 135: academic.ranking.v1.AcademicRankingService.ComputeRankingV2:output_type -> academic.ranking.v1.ComputeRankingV2Response
+	62,  // 136: academic.ranking.v1.AcademicRankingService.PreviewRuleMatches:output_type -> academic.ranking.v1.PreviewRuleMatchesResponse
+	64,  // 137: academic.ranking.v1.AcademicRankingService.InspectAuthorizedMemberTrace:output_type -> academic.ranking.v1.InspectAuthorizedMemberTraceResponse
+	68,  // 138: academic.ranking.v1.AcademicRankingService.ApplyRankingClassSnapshot:output_type -> academic.ranking.v1.ApplyRankingClassSnapshotResponse
+	72,  // 139: academic.ranking.v1.AcademicRankingService.GetCustomClassRankingOptions:output_type -> academic.ranking.v1.GetCustomClassRankingOptionsResponse
+	74,  // 140: academic.ranking.v1.AcademicRankingService.ComputeCustomClassRanking:output_type -> academic.ranking.v1.ComputeCustomClassRankingResponse
+	77,  // 141: academic.ranking.v1.AcademicRankingService.GetCustomClassRankingSummary:output_type -> academic.ranking.v1.GetCustomClassRankingSummaryResponse
+	22,  // 142: academic.ranking.v1.AcademicRankingService.ListRankingCourses:output_type -> academic.ranking.v1.ListRankingCoursesResponse
+	24,  // 143: academic.ranking.v1.AcademicRankingService.PrepareRanking:output_type -> academic.ranking.v1.PrepareRankingResponse
+	28,  // 144: academic.ranking.v1.AcademicRankingService.ComputeRanking:output_type -> academic.ranking.v1.ComputeRankingResponse
+	32,  // 145: academic.ranking.v1.AcademicRankingService.GetActualMajor:output_type -> academic.ranking.v1.GetActualMajorResponse
+	34,  // 146: academic.ranking.v1.AcademicRankingService.ListActualMajorCandidates:output_type -> academic.ranking.v1.ListActualMajorCandidatesResponse
+	36,  // 147: academic.ranking.v1.AcademicRankingService.SaveActualMajor:output_type -> academic.ranking.v1.SaveActualMajorResponse
+	38,  // 148: academic.ranking.v1.AcademicRankingService.RebuildProjection:output_type -> academic.ranking.v1.RebuildProjectionResponse
+	133, // [133:149] is the sub-list for method output_type
+	117, // [117:133] is the sub-list for method input_type
+	117, // [117:117] is the sub-list for extension type_name
+	117, // [117:117] is the sub-list for extension extendee
+	0,   // [0:117] is the sub-list for field type_name
 }
 
 func init() { file_academic_ranking_v1_ranking_proto_init() }
@@ -3356,19 +7223,26 @@ func file_academic_ranking_v1_ranking_proto_init() {
 	if File_academic_ranking_v1_ranking_proto != nil {
 		return
 	}
-	file_academic_ranking_v1_ranking_proto_msgTypes[5].OneofWrappers = []any{
+	file_academic_ranking_v1_ranking_proto_msgTypes[6].OneofWrappers = []any{
 		(*RankingScope_Population)(nil),
 		(*RankingScope_Course)(nil),
 	}
-	file_academic_ranking_v1_ranking_proto_msgTypes[8].OneofWrappers = []any{}
-	file_academic_ranking_v1_ranking_proto_msgTypes[34].OneofWrappers = []any{}
+	file_academic_ranking_v1_ranking_proto_msgTypes[9].OneofWrappers = []any{}
+	file_academic_ranking_v1_ranking_proto_msgTypes[35].OneofWrappers = []any{}
+	file_academic_ranking_v1_ranking_proto_msgTypes[42].OneofWrappers = []any{}
+	file_academic_ranking_v1_ranking_proto_msgTypes[44].OneofWrappers = []any{}
+	file_academic_ranking_v1_ranking_proto_msgTypes[45].OneofWrappers = []any{}
+	file_academic_ranking_v1_ranking_proto_msgTypes[46].OneofWrappers = []any{}
+	file_academic_ranking_v1_ranking_proto_msgTypes[47].OneofWrappers = []any{}
+	file_academic_ranking_v1_ranking_proto_msgTypes[50].OneofWrappers = []any{}
+	file_academic_ranking_v1_ranking_proto_msgTypes[59].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_academic_ranking_v1_ranking_proto_rawDesc), len(file_academic_ranking_v1_ranking_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   38,
+			NumMessages:   81,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

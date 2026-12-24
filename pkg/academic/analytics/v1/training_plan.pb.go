@@ -511,11 +511,15 @@ func (x *GetArchivedTrainingPlanRequest) GetGroupKey() string {
 }
 
 type GetArchivedTrainingPlanResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Group         *TrainingPlanGroup     `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
-	Plan          *v1.TrainingPlan       `protobuf:"bytes,2,opt,name=plan,proto3" json:"plan,omitempty"`
-	CapturedAt    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=captured_at,json=capturedAt,proto3" json:"captured_at,omitempty"`
-	VerifiedAt    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=verified_at,json=verifiedAt,proto3" json:"verified_at,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Group      *TrainingPlanGroup     `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	Plan       *v1.TrainingPlan       `protobuf:"bytes,2,opt,name=plan,proto3" json:"plan,omitempty"`
+	CapturedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=captured_at,json=capturedAt,proto3" json:"captured_at,omitempty"`
+	VerifiedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=verified_at,json=verifiedAt,proto3" json:"verified_at,omitempty"`
+	// 已归档当前观察的稳定标识；用于受控培养方案绑定，不代表成员身份。
+	ObservationId string `protobuf:"bytes,5,opt,name=observation_id,json=observationId,proto3" json:"observation_id,omitempty"`
+	// 服务端规范化培养方案摘要；未提供时不得用于排名快照。
+	PlanSha256    string `protobuf:"bytes,6,opt,name=plan_sha256,json=planSha256,proto3" json:"plan_sha256,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -576,6 +580,20 @@ func (x *GetArchivedTrainingPlanResponse) GetVerifiedAt() *timestamppb.Timestamp
 		return x.VerifiedAt
 	}
 	return nil
+}
+
+func (x *GetArchivedTrainingPlanResponse) GetObservationId() string {
+	if x != nil {
+		return x.ObservationId
+	}
+	return ""
+}
+
+func (x *GetArchivedTrainingPlanResponse) GetPlanSha256() string {
+	if x != nil {
+		return x.PlanSha256
+	}
+	return ""
 }
 
 type GetTrainingPlanFileRequest struct {
@@ -724,14 +742,17 @@ const file_academic_analytics_v1_training_plan_proto_rawDesc = "" +
 	"candidates\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"=\n" +
 	"\x1eGetArchivedTrainingPlanRequest\x12\x1b\n" +
-	"\tgroup_key\x18\x01 \x01(\tR\bgroupKey\"\x93\x02\n" +
+	"\tgroup_key\x18\x01 \x01(\tR\bgroupKey\"\xdb\x02\n" +
 	"\x1fGetArchivedTrainingPlanResponse\x12>\n" +
 	"\x05group\x18\x01 \x01(\v2(.academic.analytics.v1.TrainingPlanGroupR\x05group\x126\n" +
 	"\x04plan\x18\x02 \x01(\v2\".academic.provider.v1.TrainingPlanR\x04plan\x12;\n" +
 	"\vcaptured_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"capturedAt\x12;\n" +
 	"\vverified_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"verifiedAt\"z\n" +
+	"verifiedAt\x12%\n" +
+	"\x0eobservation_id\x18\x05 \x01(\tR\robservationId\x12\x1f\n" +
+	"\vplan_sha256\x18\x06 \x01(\tR\n" +
+	"planSha256\"z\n" +
 	"\x1aGetTrainingPlanFileRequest\x12\x1b\n" +
 	"\tgroup_key\x18\x01 \x01(\tR\bgroupKey\x12?\n" +
 	"\x04kind\x18\x02 \x01(\x0e2+.academic.analytics.v1.TrainingPlanFileKindR\x04kind\"{\n" +
