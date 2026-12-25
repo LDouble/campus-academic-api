@@ -1006,13 +1006,11 @@ func assertCommentContains(t *testing.T, comment, want string) {
 	}
 }
 
-// optionsSchoolSnapshotVersion 按政策是否开放全校参照或难度修正，给出 Options 应携带的外部数据源版本。
+// optionsSchoolSnapshotVersion 按政策是否开放全校参照范围，给出 Options 应携带的外部数据源版本。
+// 难度修正开关本身不构成全校数据源授权；仅允许同组参照时即使开启难度修正也省略全校版本。
 func optionsSchoolSnapshotVersion(policy *pb.RankingPolicyV2, availableSchoolVersion string) string {
 	if policy == nil {
 		return ""
-	}
-	if policy.GetAllowDifficultyModifier() {
-		return availableSchoolVersion
 	}
 	for _, scope := range policy.GetAllowedReferenceScopes() {
 		if strings.HasPrefix(scope, "school_") {
@@ -1147,7 +1145,10 @@ func TestReferenceSnapshotConfirmationCallSequences(t *testing.T) {
 	optionsComment := protoCommentBlock(t, source, "string reference_snapshot_version = 15;")
 	assertCommentContains(t, optionsComment, "严格限定为当前政策所开放外部参照数据源")
 	assertCommentContains(t, optionsComment, "全校统计")
-	assertCommentContains(t, optionsComment, "当政策未开放任何全校参照或难度修正能力时为空串")
+	assertCommentContains(t, optionsComment, "仅当政策开放任一 school_* 参照范围时返回")
+	assertCommentContains(t, optionsComment, "即使允许难度修正也必须为空串")
+	assertCommentContains(t, optionsComment, "难度开关本身不构成全校数据源授权")
+	assertCommentContains(t, optionsComment, "当政策未开放任何全校参照时为空串")
 	assertCommentContains(t, optionsComment, "纯全校动态依赖且未引入同组参照")
 	assertCommentContains(t, optionsComment, "PreviewRuleMatches")
 
@@ -1179,6 +1180,11 @@ func TestReferenceSnapshotConfirmationCallSequences(t *testing.T) {
 		AllowDifficultyModifier: false,
 		BundleVersion:           "bundle-1",
 	}
+	groupDifficultyPolicy := &pb.RankingPolicyV2{
+		AllowedReferenceScopes:  []string{"own_courses", "group_course"},
+		AllowDifficultyModifier: true,
+		BundleVersion:           "bundle-1",
+	}
 
 	openOptionsVersion := optionsSchoolSnapshotVersion(openPolicy, schoolSnapshotVersion)
 	if openOptionsVersion != schoolSnapshotVersion {
@@ -1186,7 +1192,11 @@ func TestReferenceSnapshotConfirmationCallSequences(t *testing.T) {
 	}
 	closedOptionsVersion := optionsSchoolSnapshotVersion(closedPolicy, schoolSnapshotVersion)
 	if closedOptionsVersion != "" {
-		t.Fatalf("未开放全校参照或难度修正时 Options 版本应为空: got=%q", closedOptionsVersion)
+		t.Fatalf("未开放全校参照时 Options 版本应为空: got=%q", closedOptionsVersion)
+	}
+	groupDifficultyOptionsVersion := optionsSchoolSnapshotVersion(groupDifficultyPolicy, schoolSnapshotVersion)
+	if groupDifficultyOptionsVersion != "" {
+		t.Fatalf("仅允许同组参照时即使开启难度修正也不得返回全校版本: got=%q", groupDifficultyOptionsVersion)
 	}
 
 	openOptions := protoRoundTrip(t, &pb.GetRankingOptionsV2Response{
@@ -1214,6 +1224,18 @@ func TestReferenceSnapshotConfirmationCallSequences(t *testing.T) {
 	})
 	if closedOptions.GetReferenceSnapshotVersion() != "" {
 		t.Fatalf("政策未开放外部全校数据源时 Options 版本应为空: got=%q", closedOptions.GetReferenceSnapshotVersion())
+	}
+
+	groupDifficultyOptions := protoRoundTrip(t, &pb.GetRankingOptionsV2Response{
+		AllowedReferenceScopes:   groupDifficultyPolicy.GetAllowedReferenceScopes(),
+		DifficultyAvailable:      true,
+		ReferenceSnapshotVersion: groupDifficultyOptionsVersion,
+	})
+	if groupDifficultyOptions.GetReferenceSnapshotVersion() != "" {
+		t.Fatalf("仅同组参照且开启难度修正时 Options 仍应省略全校版本: got=%q", groupDifficultyOptions.GetReferenceSnapshotVersion())
+	}
+	if !groupDifficultyOptions.GetDifficultyAvailable() {
+		t.Fatal("仅同组参照时难度修正仍可标记为可用")
 	}
 
 	for _, tc := range []struct {

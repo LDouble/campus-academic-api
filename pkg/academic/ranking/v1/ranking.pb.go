@@ -4993,7 +4993,9 @@ type GetRankingOptionsV2Response struct {
 	// school_statistics_batch_id 为当前可用的全校统计批次。
 	SchoolStatisticsBatchId string `protobuf:"bytes,14,opt,name=school_statistics_batch_id,json=schoolStatisticsBatchId,proto3" json:"school_statistics_batch_id,omitempty"`
 	// reference_snapshot_version 严格限定为当前政策所开放外部参照数据源（即全校统计）的可用快照版本。
-	// 当政策未开放任何全校参照或难度修正能力时为空串。仅在最终规则为纯全校动态依赖且未引入同组参照时，
+	// 仅当政策开放任一 school_* 参照范围时返回；只开放同组参照时，即使允许难度修正也必须为空串，
+	// 因为难度修正可以使用同组均分，难度开关本身不构成全校数据源授权。
+	// 当政策未开放任何全校参照时为空串。仅在最终规则为纯全校动态依赖且未引入同组参照时，
 	// 该版本可直接与正式计算确认值一致；凡涉及同组或混合依赖，须以 PreviewRuleMatches 返回的
 	// versions.reference_snapshot_version 为准。
 	ReferenceSnapshotVersion string `protobuf:"bytes,15,opt,name=reference_snapshot_version,json=referenceSnapshotVersion,proto3" json:"reference_snapshot_version,omitempty"`
