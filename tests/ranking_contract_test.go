@@ -496,3 +496,435 @@ func TestAcademicRankingServiceRPCInventory(t *testing.T) {
 		}
 	}
 }
+
+// protoRoundTrip 将消息经 protobuf 编解码后返回副本。
+func protoRoundTrip[T proto.Message](t *testing.T, original T) T {
+	t.Helper()
+	wire, err := proto.Marshal(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored := original.ProtoReflect().New().Interface().(T)
+	if err = proto.Unmarshal(wire, restored); err != nil {
+		t.Fatal(err)
+	}
+	if !proto.Equal(original, restored) {
+		t.Fatalf("protobuf 往返后消息不一致: got=%v want=%v", restored, original)
+	}
+	return restored
+}
+
+// truncateMessageFields 构造仅保留不超过 maxNumber 字段的旧版消息描述符。
+func truncateMessageFields(t *testing.T, message proto.Message, maxNumber protoreflect.FieldNumber) protoreflect.MessageDescriptor {
+	t.Helper()
+	descriptor := message.ProtoReflect().Descriptor()
+	file := protodesc.ToFileDescriptorProto(descriptor.ParentFile())
+	for _, item := range file.MessageType {
+		if item.GetName() != string(descriptor.Name()) {
+			continue
+		}
+		kept := item.Field[:0]
+		for _, field := range item.Field {
+			if field.GetNumber() <= int32(maxNumber) {
+				kept = append(kept, field)
+			}
+		}
+		item.Field = kept
+	}
+	legacyFile, err := protodesc.NewFile(file, protoregistry.GlobalFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := legacyFile.Messages().ByName(descriptor.Name())
+	if legacy == nil {
+		t.Fatalf("截断后缺少消息 %s", descriptor.Name())
+	}
+	return legacy
+}
+
+// TestCourseExplanationV2ReferenceUsageRoundTrip 验证成绩映射与难度修正参考分依据可同时往返，且兼容汇总字段保留。
+func TestCourseExplanationV2ReferenceUsageRoundTrip(t *testing.T) {
+	original := &pb.CourseExplanationV2{
+		CourseKey:          "course-1",
+		CourseCode:         "001",
+		CourseName:         "高等数学",
+		TermCode:           "2026-2027-1",
+		OriginalScore:      "合格",
+		AdoptedScore:       "86.5",
+		OriginalCredit:     "4",
+		CountedCredit:      "4",
+		OriginalType:       "必修",
+		MatchedGroupId:     "major-required",
+		MatchedGroupName:   "专业必修",
+		GroupBasis:         "matcher",
+		MappingRuleId:      "pass-text",
+		ReferenceScopeUsed: "group_course",
+		DifficultyFactor:   "1.05",
+		Included:           true,
+		BonusEligible:      true,
+		Contribution:       "86.5",
+		MappingReference: &pb.ReferenceUsage{
+			ScopeUsed: "group_course",
+			Stat:      "avg",
+		},
+		DifficultyReference: &pb.ReferenceUsage{
+			ScopeUsed:      "school_course",
+			Stat:           "avg",
+			FallbackUsed:   true,
+			FallbackReason: "insufficient_participants",
+		},
+	}
+	assertExactFields(t, original, map[string]protoreflect.FieldNumber{
+		"course_key":           1,
+		"course_code":          2,
+		"course_name":          3,
+		"term_code":            4,
+		"original_score":       5,
+		"adopted_score":        6,
+		"original_credit":      7,
+		"counted_credit":       8,
+		"original_type":        9,
+		"original_category":    10,
+		"matched_group_id":     11,
+		"matched_group_name":   12,
+		"group_basis":          13,
+		"mapping_rule_id":      14,
+		"reference_scope_used": 15,
+		"difficulty_factor":    16,
+		"difficulty_exempt":    17,
+		"bonus_eligible":       18,
+		"included":             19,
+		"reason":               20,
+		"contribution":         21,
+		"attempt_evidence":     22,
+		"mapping_reference":    23,
+		"difficulty_reference": 24,
+	})
+	assertExactFields(t, original.GetMappingReference(), map[string]protoreflect.FieldNumber{
+		"scope_used":      1,
+		"stat":            2,
+		"fallback_used":   3,
+		"fallback_reason": 4,
+	})
+
+	restored := protoRoundTrip(t, original)
+	if restored.GetReferenceScopeUsed() != "group_course" {
+		t.Fatalf("兼容汇总字段 reference_scope_used 往返丢失: got=%q", restored.GetReferenceScopeUsed())
+	}
+	if restored.GetMappingReference().GetScopeUsed() != "group_course" || restored.GetMappingReference().GetStat() != "avg" {
+		t.Fatalf("mapping_reference 往返丢失: %+v", restored.GetMappingReference())
+	}
+	if restored.GetMappingReference().GetFallbackUsed() || restored.GetMappingReference().GetFallbackReason() != "" {
+		t.Fatalf("mapping_reference 不应携带未使用的回退信息: %+v", restored.GetMappingReference())
+	}
+	difficulty := restored.GetDifficultyReference()
+	if difficulty.GetScopeUsed() != "school_course" || difficulty.GetStat() != "avg" || !difficulty.GetFallbackUsed() || difficulty.GetFallbackReason() != "insufficient_participants" {
+		t.Fatalf("difficulty_reference 往返丢失: %+v", difficulty)
+	}
+
+	jsonWire, err := protojson.Marshal(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fromJSON pb.CourseExplanationV2
+	if err = protojson.Unmarshal(jsonWire, &fromJSON); err != nil {
+		t.Fatal(err)
+	}
+	if !proto.Equal(original, &fromJSON) {
+		t.Fatalf("protojson 往返后课程解释不一致: got=%v want=%v", &fromJSON, original)
+	}
+}
+
+// TestReferenceSnapshotVersionRoundTripAndCompatibility 验证参照快照版本字段往返读写，以及新旧二进制互操作。
+func TestReferenceSnapshotVersionRoundTripAndCompatibility(t *testing.T) {
+	versions := &pb.RankingVersionsV2{
+		Base:                     &pb.RankingVersions{SchemaVersion: 2, MappingVersion: "map-1", ConfigVersion: "cfg-1"},
+		BundleVersion:            "bundle-1",
+		CanonicalRuleHash:        "rule-hash",
+		SchoolStatisticsBatchId:  "batch-1",
+		ReferenceSnapshotVersion: "ref-snap-1",
+	}
+	options := &pb.GetRankingOptionsV2Response{
+		VisibilityNotice:         "仅本人可见",
+		VisibleCoursesVersion:    "courses-1",
+		SchoolStatisticsBatchId:  "batch-1",
+		ReferenceSnapshotVersion: "ref-snap-1",
+		Versions:                 versions,
+	}
+	compute := &pb.ComputeRankingV2Request{
+		ConfirmedCoursesVersion:           "courses-1",
+		ExpectedBundleVersion:             "bundle-1",
+		OperationId:                       "op-1",
+		ConfirmedReferenceSnapshotVersion: "ref-snap-1",
+	}
+
+	assertExactFields(t, versions, map[string]protoreflect.FieldNumber{
+		"base":                       1,
+		"bundle_version":             2,
+		"canonical_rule_hash":        3,
+		"school_statistics_batch_id": 4,
+		"reference_snapshot_version": 5,
+	})
+	assertExactFields(t, options, map[string]protoreflect.FieldNumber{
+		"population":                 1,
+		"profile":                    2,
+		"terms":                      3,
+		"course_types":               4,
+		"defaults":                   5,
+		"versions":                   6,
+		"visibility_notice":          7,
+		"available_attempt_presets":  8,
+		"visible_courses_version":    9,
+		"resolved_period":            10,
+		"visible_courses":            11,
+		"allowed_reference_scopes":   12,
+		"difficulty_available":       13,
+		"school_statistics_batch_id": 14,
+		"reference_snapshot_version": 15,
+	})
+	assertExactFields(t, compute, map[string]protoreflect.FieldNumber{
+		"subject":                              1,
+		"policy":                               2,
+		"scope":                                3,
+		"rules":                                4,
+		"confirmed_courses_version":            5,
+		"expected_bundle_version":              6,
+		"operation_id":                         7,
+		"confirmed_reference_snapshot_version": 8,
+	})
+
+	if protoRoundTrip(t, versions).GetReferenceSnapshotVersion() != "ref-snap-1" {
+		t.Fatal("RankingVersionsV2.reference_snapshot_version 往返丢失")
+	}
+	if protoRoundTrip(t, options).GetReferenceSnapshotVersion() != "ref-snap-1" {
+		t.Fatal("GetRankingOptionsV2Response.reference_snapshot_version 往返丢失")
+	}
+	if protoRoundTrip(t, compute).GetConfirmedReferenceSnapshotVersion() != "ref-snap-1" {
+		t.Fatal("ComputeRankingV2Request.confirmed_reference_snapshot_version 往返丢失")
+	}
+
+	for _, tc := range []struct {
+		name          string
+		current       proto.Message
+		legacyMax     protoreflect.FieldNumber
+		fillLegacy    func(protoreflect.Message)
+		legacyChecks  func(*testing.T, protoreflect.Message)
+		currentChecks func(*testing.T, proto.Message)
+	}{
+		{
+			name:      "versions",
+			current:   versions,
+			legacyMax: 4,
+			fillLegacy: func(legacy protoreflect.Message) {
+				legacy.Set(legacy.Descriptor().Fields().ByNumber(2), protoreflect.ValueOfString("bundle-1"))
+				legacy.Set(legacy.Descriptor().Fields().ByNumber(4), protoreflect.ValueOfString("batch-1"))
+			},
+			legacyChecks: func(t *testing.T, legacy protoreflect.Message) {
+				t.Helper()
+				if got := legacy.Get(legacy.Descriptor().Fields().ByNumber(2)).String(); got != "bundle-1" {
+					t.Fatalf("旧版 RankingVersionsV2.bundle_version 丢失: got=%q", got)
+				}
+				if got := legacy.Get(legacy.Descriptor().Fields().ByNumber(4)).String(); got != "batch-1" {
+					t.Fatalf("旧版 RankingVersionsV2.school_statistics_batch_id 丢失: got=%q", got)
+				}
+			},
+			currentChecks: func(t *testing.T, restored proto.Message) {
+				t.Helper()
+				got := restored.(*pb.RankingVersionsV2)
+				if got.GetBundleVersion() != "bundle-1" || got.GetSchoolStatisticsBatchId() != "batch-1" {
+					t.Fatalf("旧二进制反序列化后 RankingVersionsV2 旧字段丢失: %+v", got)
+				}
+				if got.GetReferenceSnapshotVersion() != "" {
+					t.Fatalf("旧二进制不应带出 reference_snapshot_version: got=%q", got.GetReferenceSnapshotVersion())
+				}
+			},
+		},
+		{
+			name:      "options",
+			current:   options,
+			legacyMax: 14,
+			fillLegacy: func(legacy protoreflect.Message) {
+				legacy.Set(legacy.Descriptor().Fields().ByNumber(9), protoreflect.ValueOfString("courses-1"))
+				legacy.Set(legacy.Descriptor().Fields().ByNumber(14), protoreflect.ValueOfString("batch-1"))
+			},
+			legacyChecks: func(t *testing.T, legacy protoreflect.Message) {
+				t.Helper()
+				if got := legacy.Get(legacy.Descriptor().Fields().ByNumber(9)).String(); got != "courses-1" {
+					t.Fatalf("旧版 GetRankingOptionsV2Response.visible_courses_version 丢失: got=%q", got)
+				}
+				if got := legacy.Get(legacy.Descriptor().Fields().ByNumber(14)).String(); got != "batch-1" {
+					t.Fatalf("旧版 GetRankingOptionsV2Response.school_statistics_batch_id 丢失: got=%q", got)
+				}
+			},
+			currentChecks: func(t *testing.T, restored proto.Message) {
+				t.Helper()
+				got := restored.(*pb.GetRankingOptionsV2Response)
+				if got.GetVisibleCoursesVersion() != "courses-1" || got.GetSchoolStatisticsBatchId() != "batch-1" {
+					t.Fatalf("旧二进制反序列化后 GetRankingOptionsV2Response 旧字段丢失: %+v", got)
+				}
+				if got.GetReferenceSnapshotVersion() != "" {
+					t.Fatalf("旧二进制不应带出 reference_snapshot_version: got=%q", got.GetReferenceSnapshotVersion())
+				}
+			},
+		},
+		{
+			name:      "compute",
+			current:   compute,
+			legacyMax: 7,
+			fillLegacy: func(legacy protoreflect.Message) {
+				legacy.Set(legacy.Descriptor().Fields().ByNumber(5), protoreflect.ValueOfString("courses-1"))
+				legacy.Set(legacy.Descriptor().Fields().ByNumber(6), protoreflect.ValueOfString("bundle-1"))
+				legacy.Set(legacy.Descriptor().Fields().ByNumber(7), protoreflect.ValueOfString("op-1"))
+			},
+			legacyChecks: func(t *testing.T, legacy protoreflect.Message) {
+				t.Helper()
+				if got := legacy.Get(legacy.Descriptor().Fields().ByNumber(5)).String(); got != "courses-1" {
+					t.Fatalf("旧版 ComputeRankingV2Request.confirmed_courses_version 丢失: got=%q", got)
+				}
+				if got := legacy.Get(legacy.Descriptor().Fields().ByNumber(7)).String(); got != "op-1" {
+					t.Fatalf("旧版 ComputeRankingV2Request.operation_id 丢失: got=%q", got)
+				}
+			},
+			currentChecks: func(t *testing.T, restored proto.Message) {
+				t.Helper()
+				got := restored.(*pb.ComputeRankingV2Request)
+				if got.GetConfirmedCoursesVersion() != "courses-1" || got.GetOperationId() != "op-1" {
+					t.Fatalf("旧二进制反序列化后 ComputeRankingV2Request 旧字段丢失: %+v", got)
+				}
+				if got.GetConfirmedReferenceSnapshotVersion() != "" {
+					t.Fatalf("旧二进制不应带出 confirmed_reference_snapshot_version: got=%q", got.GetConfirmedReferenceSnapshotVersion())
+				}
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			legacyDesc := truncateMessageFields(t, tc.current, tc.legacyMax)
+
+			legacyOnly := dynamicpb.NewMessage(legacyDesc)
+			tc.fillLegacy(legacyOnly)
+			oldWire, err := proto.Marshal(legacyOnly)
+			if err != nil {
+				t.Fatal(err)
+			}
+			fromOld := tc.current.ProtoReflect().New().Interface()
+			if err = proto.Unmarshal(oldWire, fromOld); err != nil {
+				t.Fatal(err)
+			}
+			tc.currentChecks(t, fromOld)
+
+			newWire, err := proto.Marshal(tc.current)
+			if err != nil {
+				t.Fatal(err)
+			}
+			legacy := dynamicpb.NewMessage(legacyDesc)
+			if err = proto.Unmarshal(newWire, legacy); err != nil {
+				t.Fatal(err)
+			}
+			tc.legacyChecks(t, legacy)
+
+			discarded := dynamicpb.NewMessage(legacyDesc)
+			if err = (proto.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(newWire, discarded); err != nil {
+				t.Fatal(err)
+			}
+			tc.legacyChecks(t, discarded)
+
+			relayed, err := proto.Marshal(legacy)
+			if err != nil {
+				t.Fatal(err)
+			}
+			restored := tc.current.ProtoReflect().New().Interface()
+			if err = proto.Unmarshal(relayed, restored); err != nil {
+				t.Fatal(err)
+			}
+			if !proto.Equal(tc.current, restored) {
+				t.Fatalf("新版二进制经旧客户端转发后丢失: got=%v want=%v", restored, tc.current)
+			}
+		})
+	}
+}
+
+// TestCourseGroupPolicyAC12BoundaryRoundTrip 验证 AC-12 学分截断边界 partial/whole 的契约往返样例。
+func TestCourseGroupPolicyAC12BoundaryRoundTrip(t *testing.T) {
+	for _, tc := range []struct {
+		boundary string
+	}{
+		{boundary: "partial"},
+		{boundary: "whole"},
+	} {
+		t.Run(tc.boundary, func(t *testing.T) {
+			original := &pb.CourseGroupPolicy{
+				GroupId:     "elective",
+				Enabled:     true,
+				Selection:   "all",
+				CreditLimit: rankingStringPtr("3"),
+				Boundary:    tc.boundary,
+				MaxCourses:  rankingUint32Ptr(3),
+				MinCourses:  rankingUint32Ptr(1),
+				Weight:      "1",
+			}
+			restored := protoRoundTrip(t, original)
+			if restored.GetBoundary() != tc.boundary {
+				t.Fatalf("boundary 往返丢失: got=%q want=%q", restored.GetBoundary(), tc.boundary)
+			}
+			if restored.CreditLimit == nil || restored.GetCreditLimit() != "3" {
+				t.Fatal("AC-12 样例 credit_limit=3 往返丢失")
+			}
+			if restored.GetSelection() != "all" {
+				t.Fatalf("selection 往返丢失: got=%q", restored.GetSelection())
+			}
+
+			jsonWire, err := protojson.Marshal(original)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var fromJSON pb.CourseGroupPolicy
+			if err = protojson.Unmarshal(jsonWire, &fromJSON); err != nil {
+				t.Fatal(err)
+			}
+			if !proto.Equal(original, &fromJSON) {
+				t.Fatalf("protojson 往返后 CourseGroupPolicy 不一致: got=%v want=%v", &fromJSON, original)
+			}
+		})
+	}
+
+	// 共享验收样例：上限 3、课程顺序 2/2/1 学分。partial 计入 2+1=3，whole 计入 2+2=4；
+	// 触发停止的课程均计入 1 门，counted_credit 同时作为加权平均与 counted_credit_bonus 依据。
+	partialCourses := []*pb.CourseExplanationV2{
+		{CourseKey: "c1", OriginalCredit: "2", CountedCredit: "2", Included: true, BonusEligible: true},
+		{CourseKey: "c2", OriginalCredit: "2", CountedCredit: "1", Included: true, BonusEligible: true},
+		{CourseKey: "c3", OriginalCredit: "1", CountedCredit: "0", Included: false, Reason: "credit_limit"},
+	}
+	wholeCourses := []*pb.CourseExplanationV2{
+		{CourseKey: "c1", OriginalCredit: "2", CountedCredit: "2", Included: true, BonusEligible: true},
+		{CourseKey: "c2", OriginalCredit: "2", CountedCredit: "2", Included: true, BonusEligible: true},
+		{CourseKey: "c3", OriginalCredit: "1", CountedCredit: "0", Included: false, Reason: "credit_limit"},
+	}
+	assertCountedCredits := func(t *testing.T, courses []*pb.CourseExplanationV2, want []string) {
+		t.Helper()
+		wire, err := proto.Marshal(&pb.ComputeRankingV2Response{Courses: courses})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var restored pb.ComputeRankingV2Response
+		if err = proto.Unmarshal(wire, &restored); err != nil {
+			t.Fatal(err)
+		}
+		if len(restored.GetCourses()) != 3 {
+			t.Fatalf("AC-12 课程解释数量变化: got=%d", len(restored.GetCourses()))
+		}
+		included := 0
+		for i, course := range restored.GetCourses() {
+			if course.GetCountedCredit() != want[i] {
+				t.Fatalf("第 %d 门 counted_credit 往返丢失: got=%q want=%q", i+1, course.GetCountedCredit(), want[i])
+			}
+			if course.GetIncluded() {
+				included++
+			}
+		}
+		if included != 2 {
+			t.Fatalf("触发停止的课程应计入课程数: included=%d want=2", included)
+		}
+	}
+	assertCountedCredits(t, partialCourses, []string{"2", "1", "0"})
+	assertCountedCredits(t, wholeCourses, []string{"2", "2", "0"})
+}
