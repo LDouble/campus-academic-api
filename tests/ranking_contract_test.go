@@ -4,10 +4,13 @@ import (
 	"testing"
 
 	pb "github.com/LDouble/campus-academic-api/pkg/academic/ranking/v1"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protodesc"
+	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/dynamicpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 func TestActualMajorCategoryPolicySurvivesOldClientRelay(t *testing.T) {
@@ -112,5 +115,384 @@ func TestRankingOptionsExtensionsSurviveOldClientRelay(t *testing.T) {
 				t.Fatalf("经过旧客户端后选项字段丢失: got=%v want=%v", restored, tc.message)
 			}
 		})
+	}
+}
+
+func rankingStringPtr(v string) *string { return &v }
+
+func rankingUint32Ptr(v uint32) *uint32 { return &v }
+
+func rankingBoolPtr(v bool) *bool { return &v }
+
+// sampleRankingRuleSetV2 构造覆盖嵌套 fallback、optional 字段、难度修正与加分项的完整规则集。
+func sampleRankingRuleSetV2() *pb.RankingRuleSetV2 {
+	return &pb.RankingRuleSetV2{
+		SchemaVersion: 2,
+		Period: &pb.PeriodSelection{
+			Mode:      "terms",
+			TermCodes: []string{"2026-2027-1"},
+		},
+		GroupRules: []*pb.CourseGroupRule{{
+			GroupId: "major-required",
+			Name:    "专业必修",
+			Matcher: &pb.CourseMatcher{
+				MatchAny: []*pb.MatchCondition{{
+					Field:  "raw_type",
+					Op:     "exact",
+					Values: []string{"专业必修"},
+				}},
+				ExcludeAny: []*pb.MatchCondition{{
+					Field:  "course_name",
+					Op:     "contains",
+					Values: []string{"实验"},
+				}},
+			},
+		}},
+		GroupPolicies: []*pb.CourseGroupPolicy{{
+			GroupId:           "major-required",
+			Enabled:           true,
+			Selection:         "highest",
+			CreditLimit:       rankingStringPtr("12.0"),
+			Boundary:          "partial",
+			MaxCourses:        rankingUint32Ptr(6),
+			MinCourses:        rankingUint32Ptr(2),
+			Weight:            "1.5",
+			ContributionLimit: rankingStringPtr("20"),
+			DifficultyExempt:  false,
+			BonusEligible:     rankingBoolPtr(false),
+		}},
+		CourseOverrides: []*pb.CourseGroupOverride{{
+			CourseKey: "course-override-1",
+			GroupId:   "major-required",
+		}},
+		ExcludedCourseKeys: []string{"course-excluded-1"},
+		ExcludedMatchers: []*pb.CourseMatcher{{
+			MatchAny: []*pb.MatchCondition{{
+				Field:  "course_code",
+				Op:     "prefix",
+				Values: []string{"PE"},
+			}},
+		}},
+		Attempts: &pb.AttemptRulesV2{
+			Preset:          "retake_pass_line",
+			Makeup:          "pass_line",
+			Retake:          "pass_line",
+			Improvement:     "highest",
+			MultipleMakeups: "latest",
+			PassLineScore:   rankingStringPtr("60"),
+		},
+		ScoreMappings: []*pb.ScoreMappingRule{{
+			RuleId:     "pass-text",
+			Label:      "合格文本映射",
+			RawTextIn:  []string{"合格", "通过"},
+			NumericMin: rankingStringPtr("60"),
+			NumericMax: rankingStringPtr("100"),
+			CourseMatcher: &pb.CourseMatcher{
+				MatchAny: []*pb.MatchCondition{{
+					Field:  "term_code",
+					Op:     "exact",
+					Values: []string{"2026-2027-1"},
+				}},
+			},
+			CourseGroupIn: []string{"major-required"},
+			Resolve: &pb.ScoreValueResolver{
+				Kind: "reference",
+				Reference: &pb.ReferenceSpec{
+					Scope: "group_course_term",
+					Stat:  "avg",
+					Fallback: &pb.ScoreValueResolver{
+						Kind: "reference",
+						Reference: &pb.ReferenceSpec{
+							Scope: "group_course",
+							Stat:  "max",
+							Fallback: &pb.ScoreValueResolver{
+								Kind: "reference",
+								Reference: &pb.ReferenceSpec{
+									Scope: "school_course_term",
+									Stat:  "avg",
+									Fallback: &pb.ScoreValueResolver{
+										Kind: "reference",
+										Reference: &pb.ReferenceSpec{
+											Scope: "school_course",
+											Stat:  "avg",
+											Fallback: &pb.ScoreValueResolver{
+												Kind:     "clamp",
+												ClampMin: rankingStringPtr("0"),
+												ClampMax: rankingStringPtr("100"),
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		}},
+		BaseAggregator:        "group_weighted",
+		WithinGroupAggregator: "credit_weighted",
+		Difficulty: &pb.DifficultyModifierConfig{
+			Enabled:   true,
+			Base:      "100",
+			MinFactor: rankingStringPtr("0.8"),
+			MaxFactor: rankingStringPtr("1.2"),
+			AverageSource: &pb.ReferenceSpec{
+				Scope: "own_courses",
+				Stat:  "avg",
+				Fallback: &pb.ScoreValueResolver{
+					Kind:       "fixed",
+					FixedValue: rankingStringPtr("75"),
+				},
+			},
+		},
+		BonusTerms: []*pb.BonusTerm{{
+			TermId: "credit-bonus",
+			Label:  "学分加分",
+			Kind:   "counted_credit_bonus",
+			Rate:   "0.1",
+			Cap:    rankingStringPtr("3"),
+		}},
+	}
+}
+
+// TestRankingRuleSetV2RoundTrip 验证完整 v2 规则集经 protobuf 与 protojson 往返后保持一致。
+func TestRankingRuleSetV2RoundTrip(t *testing.T) {
+	original := sampleRankingRuleSetV2()
+
+	wire, err := proto.Marshal(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fromWire pb.RankingRuleSetV2
+	if err = proto.Unmarshal(wire, &fromWire); err != nil {
+		t.Fatal(err)
+	}
+	if !proto.Equal(original, &fromWire) {
+		t.Fatalf("protobuf 往返后规则集不一致: got=%v want=%v", &fromWire, original)
+	}
+
+	jsonWire, err := protojson.Marshal(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fromJSON pb.RankingRuleSetV2
+	if err = protojson.Unmarshal(jsonWire, &fromJSON); err != nil {
+		t.Fatal(err)
+	}
+	if !proto.Equal(original, &fromJSON) {
+		t.Fatalf("protojson 往返后规则集不一致: got=%v want=%v", &fromJSON, original)
+	}
+
+	policy := fromJSON.GetGroupPolicies()[0]
+	if policy.CreditLimit == nil || policy.GetCreditLimit() != "12.0" {
+		t.Fatal("optional credit_limit 在往返后丢失")
+	}
+	if policy.MaxCourses == nil || policy.GetMaxCourses() != 6 {
+		t.Fatal("optional max_courses 在往返后丢失")
+	}
+	if policy.MinCourses == nil || policy.GetMinCourses() != 2 {
+		t.Fatal("optional min_courses 在往返后丢失")
+	}
+	if policy.ContributionLimit == nil || policy.GetContributionLimit() != "20" {
+		t.Fatal("optional contribution_limit 在往返后丢失")
+	}
+	if policy.BonusEligible == nil || policy.GetBonusEligible() {
+		t.Fatal("optional bonus_eligible=false 在往返后丢失")
+	}
+	if fromJSON.GetAttempts().PassLineScore == nil || fromJSON.GetAttempts().GetPassLineScore() != "60" {
+		t.Fatal("optional pass_line_score 在往返后丢失")
+	}
+
+	fallback := fromJSON.GetScoreMappings()[0].GetResolve().GetReference().GetFallback()
+	depth := 0
+	for fallback != nil {
+		depth++
+		if fallback.GetReference() == nil {
+			break
+		}
+		fallback = fallback.GetReference().GetFallback()
+	}
+	if depth != 4 {
+		t.Fatalf("嵌套 ReferenceSpec fallback 层数变化: got=%d want=4", depth)
+	}
+	if fromJSON.GetDifficulty().GetAverageSource().GetFallback().GetFixedValue() != "75" {
+		t.Fatal("DifficultyModifierConfig.average_source 往返后丢失")
+	}
+	if fromJSON.GetBonusTerms()[0].Cap == nil || fromJSON.GetBonusTerms()[0].GetCap() != "3" {
+		t.Fatal("BonusTerm.cap 往返后丢失")
+	}
+}
+
+func messageFieldNames(desc protoreflect.MessageDescriptor) map[string]protoreflect.FieldNumber {
+	fields := desc.Fields()
+	names := make(map[string]protoreflect.FieldNumber, fields.Len())
+	for i := 0; i < fields.Len(); i++ {
+		field := fields.Get(i)
+		names[string(field.Name())] = field.Number()
+	}
+	return names
+}
+
+func assertExactFields(t *testing.T, message proto.Message, want map[string]protoreflect.FieldNumber) {
+	t.Helper()
+	got := messageFieldNames(message.ProtoReflect().Descriptor())
+	if len(got) != len(want) {
+		t.Fatalf("%s 字段数量变化: got=%v want=%v", message.ProtoReflect().Descriptor().Name(), got, want)
+	}
+	for name, number := range want {
+		gotNumber, ok := got[name]
+		if !ok {
+			t.Fatalf("%s 缺少字段 %s", message.ProtoReflect().Descriptor().Name(), name)
+		}
+		if gotNumber != number {
+			t.Fatalf("%s 字段 %s 编号变化: got=%d want=%d", message.ProtoReflect().Descriptor().Name(), name, gotNumber, number)
+		}
+	}
+}
+
+// TestRankingV2ResponseFieldCompleteness 验证预览与正式计算响应字段完备，且预览不含群体排名结果。
+func TestRankingV2ResponseFieldCompleteness(t *testing.T) {
+	preview := &pb.PreviewRuleMatchesResponse{
+		Valid:             true,
+		Diagnostics:       []*pb.RuleDiagnostic{{Severity: "warning", Code: "unused_group", Field: "group_rules", Message: "分组未命中课程"}},
+		Matches:           []*pb.PreviewCourseMatch{{CourseKey: "course-1", CourseCode: "001", CourseName: "高等数学", TermCode: "2026-2027-1", OriginalType: "必修", MatchedGroupId: "major-required", MatchedGroupName: "专业必修", GroupBasis: "matcher", MappingRuleId: "pass-text"}},
+		CanonicalRuleHash: "rule-hash",
+		Versions:          &pb.RankingVersionsV2{BundleVersion: "bundle-1", CanonicalRuleHash: "rule-hash", SchoolStatisticsBatchId: "batch-1"},
+		OwnBaseScore:      "86.5",
+		OwnTotalScore:     "87.0",
+		OwnBonuses:        []*pb.BonusExplanation{{TermId: "credit-bonus", Label: "学分加分", Kind: "counted_credit_bonus", EligibleCredit: "5", Rate: "0.1", Cap: "3", Amount: "0.5", RoundingDelta: "0"}},
+		OwnFormulaSteps:   []*pb.FormulaStep{{Stage: "aggregate", FormulaId: "base", Label: "基础分", Operands: []*pb.FormulaOperand{{Name: "credit", Value: "5", Label: "学分"}}, Result: "86.5", RoundingDelta: "0", ReasonCode: "ok"}},
+		OwnCourses:        []*pb.CourseExplanationV2{{CourseKey: "course-1", Included: true, BonusEligible: true}},
+	}
+	assertExactFields(t, preview, map[string]protoreflect.FieldNumber{
+		"valid":               1,
+		"diagnostics":         2,
+		"matches":             3,
+		"canonical_rule_hash": 4,
+		"versions":            5,
+		"own_base_score":      6,
+		"own_total_score":     7,
+		"own_bonuses":         8,
+		"own_formula_steps":   9,
+		"own_courses":         10,
+	})
+	previewFields := preview.ProtoReflect().Descriptor().Fields()
+	for _, leaked := range []string{"rank", "participants", "population", "groups", "outcome", "exclusions"} {
+		if previewFields.ByName(protoreflect.Name(leaked)) != nil {
+			t.Fatalf("PreviewRuleMatchesResponse 不得包含群体字段 %s", leaked)
+		}
+	}
+
+	compute := &pb.ComputeRankingV2Response{
+		Outcome:      "ranked",
+		Rank:         3,
+		Participants: 40,
+		BaseScore:    "86.5",
+		TotalScore:   "87.0",
+		Bonuses:      preview.OwnBonuses,
+		Groups:       []*pb.GroupScoreSummary{{GroupId: "major-required", GroupName: "专业必修", AverageScore: "86.5", CountedCredit: "5", IncludedCourses: 2, Weight: "1.5", Contribution: "86.5", RoundingDelta: "0"}},
+		FormulaSteps: preview.OwnFormulaSteps,
+		Exclusions:   []*pb.ExclusionCount{{Reason: "excluded_by_rule", Count: 1}},
+		Courses:      preview.OwnCourses,
+		Versions:     preview.Versions,
+		DataCutoff:   timestamppb.Now(),
+		ViewVersion:  "view-1",
+		Population:   &pb.PopulationSummary{Kind: "enrollment", Label: "计科 2301", GroupKey: "class-1", Candidates: 40},
+		Reason:       "",
+	}
+	assertExactFields(t, compute, map[string]protoreflect.FieldNumber{
+		"outcome":       1,
+		"rank":          2,
+		"participants":  3,
+		"base_score":    4,
+		"total_score":   5,
+		"bonuses":       6,
+		"groups":        7,
+		"formula_steps": 8,
+		"exclusions":    9,
+		"courses":       10,
+		"versions":      11,
+		"data_cutoff":   12,
+		"view_version":  13,
+		"population":    14,
+		"reason":        15,
+	})
+
+	wire, err := proto.Marshal(compute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var restored pb.ComputeRankingV2Response
+	if err = proto.Unmarshal(wire, &restored); err != nil {
+		t.Fatal(err)
+	}
+	if restored.GetRank() != 3 || restored.GetParticipants() != 40 || restored.GetTotalScore() != "87.0" {
+		t.Fatalf("ComputeRankingV2Response 关键字段往返丢失: %+v", &restored)
+	}
+}
+
+// TestAcademicRankingServiceRPCInventory 确认排名服务恰好包含原 8 个 v1 RPC 与 3 个 v2 RPC。
+func TestAcademicRankingServiceRPCInventory(t *testing.T) {
+	service := pb.File_academic_ranking_v1_ranking_proto.Services().ByName("AcademicRankingService")
+	if service == nil {
+		t.Fatal("缺少 AcademicRankingService")
+	}
+	want := []struct {
+		name   protoreflect.Name
+		input  protoreflect.Name
+		output protoreflect.Name
+	}{
+		{"GetRankingOptions", "GetRankingOptionsRequest", "GetRankingOptionsResponse"},
+		{"ListRankingCourses", "ListRankingCoursesRequest", "ListRankingCoursesResponse"},
+		{"PrepareRanking", "PrepareRankingRequest", "PrepareRankingResponse"},
+		{"ComputeRanking", "ComputeRankingRequest", "ComputeRankingResponse"},
+		{"GetActualMajor", "GetActualMajorRequest", "GetActualMajorResponse"},
+		{"ListActualMajorCandidates", "ListActualMajorCandidatesRequest", "ListActualMajorCandidatesResponse"},
+		{"SaveActualMajor", "SaveActualMajorRequest", "SaveActualMajorResponse"},
+		{"RebuildProjection", "RebuildProjectionRequest", "RebuildProjectionResponse"},
+		{"GetRankingOptionsV2", "GetRankingOptionsV2Request", "GetRankingOptionsV2Response"},
+		{"PreviewRuleMatches", "PreviewRuleMatchesRequest", "PreviewRuleMatchesResponse"},
+		{"ComputeRankingV2", "ComputeRankingV2Request", "ComputeRankingV2Response"},
+	}
+	methods := service.Methods()
+	if methods.Len() != len(want) {
+		t.Fatalf("AcademicRankingService 方法数量变化: got=%d want=%d", methods.Len(), len(want))
+	}
+	for i, item := range want {
+		method := methods.Get(i)
+		if method.Name() != item.name {
+			t.Fatalf("第 %d 个 RPC 名称变化: got=%s want=%s", i, method.Name(), item.name)
+		}
+		if method.Input().Name() != item.input || method.Output().Name() != item.output {
+			t.Fatalf("RPC %s 请求或响应类型变化: got=%s/%s want=%s/%s", item.name, method.Input().Name(), method.Output().Name(), item.input, item.output)
+		}
+	}
+
+	// 旧客户端仍按原字段编号读取 v1 规则与计算结果。
+	v1RuleFields := messageFieldNames((&pb.RankingRuleSet{}).ProtoReflect().Descriptor())
+	if v1RuleFields["schema_version"] != 1 || v1RuleFields["type_merges"] != 12 || len(v1RuleFields) != 12 {
+		t.Fatalf("RankingRuleSet v1 字段被改动: %v", v1RuleFields)
+	}
+	v1ComputeFields := messageFieldNames((&pb.ComputeRankingResponse{}).ProtoReflect().Descriptor())
+	if v1ComputeFields["outcome"] != 1 || v1ComputeFields["reason"] != 12 || len(v1ComputeFields) != 12 {
+		t.Fatalf("ComputeRankingResponse v1 字段被改动: %v", v1ComputeFields)
+	}
+
+	forbidden := []protoreflect.Name{
+		"reviewed_rule_hashes",
+		"canonical_json",
+		"merge_receipts_json",
+		"class_projection_proof",
+		"policy_digest",
+		"confirmed_reference_versions",
+	}
+	messages := pb.File_academic_ranking_v1_ranking_proto.Messages()
+	for i := 0; i < messages.Len(); i++ {
+		fields := messages.Get(i).Fields()
+		for _, name := range forbidden {
+			if fields.ByName(name) != nil {
+				t.Fatalf("公开契约泄露内部字段 %s.%s", messages.Get(i).Name(), name)
+			}
+		}
 	}
 }

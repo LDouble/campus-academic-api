@@ -19,6 +19,12 @@ service AcademicRankingService {
   rpc ListActualMajorCandidates(ListActualMajorCandidatesRequest) returns (ListActualMajorCandidatesResponse);
   rpc SaveActualMajor(SaveActualMajorRequest) returns (SaveActualMajorResponse);
   rpc RebuildProjection(RebuildProjectionRequest) returns (RebuildProjectionResponse);
+  // GetRankingOptionsV2 返回 v2 规则默认值、可见课程范围与参考统计能力。
+  rpc GetRankingOptionsV2(GetRankingOptionsV2Request) returns (GetRankingOptionsV2Response);
+  // PreviewRuleMatches 预览规则匹配与本人试算解释，不返回名次或参与人数。
+  rpc PreviewRuleMatches(PreviewRuleMatchesRequest) returns (PreviewRuleMatchesResponse);
+  // ComputeRankingV2 按已确认的 v2 规则实时计算本人排名。
+  rpc ComputeRankingV2(ComputeRankingV2Request) returns (ComputeRankingV2Response);
 }
 
 // RankingSubject 由可信平台填入，客户端不得指定其他人的学号。
@@ -351,4 +357,508 @@ message RebuildProjectionRequest {
 message RebuildProjectionResponse {
   string run_id = 1;
   string status = 2;
+}
+
+// MatchCondition 描述单条课程字段匹配条件。
+message MatchCondition {
+  // field 为 course_code、course_name、raw_type 或 term_code。
+  string field = 1;
+  // op 为 exact、prefix 或 contains。
+  string op = 2;
+  // values 为待匹配的候选值列表。
+  repeated string values = 3;
+}
+
+// CourseMatcher 用包含与排除条件筛选课程。
+message CourseMatcher {
+  // match_any 中任一条件命中即视为匹配。
+  repeated MatchCondition match_any = 1;
+  // exclude_any 中任一条件命中即排除该课程。
+  repeated MatchCondition exclude_any = 2;
+}
+
+// CourseGroupRule 定义一门课程如何归入计分分组。
+message CourseGroupRule {
+  // group_id 为分组稳定标识。
+  string group_id = 1;
+  // name 为分组展示名称。
+  string name = 2;
+  // matcher 为该分组的课程匹配条件。
+  CourseMatcher matcher = 3;
+}
+
+// CourseGroupPolicy 定义分组启用状态、选课策略与计分权重。
+message CourseGroupPolicy {
+  // group_id 对应 CourseGroupRule.group_id。
+  string group_id = 1;
+  // enabled 表示该分组是否参与计分。
+  bool enabled = 2;
+  // selection 为 all、highest 或 earliest。
+  string selection = 3;
+  // credit_limit 为该分组可计入的学分上限，未设置表示不限制。
+  optional string credit_limit = 4;
+  // boundary 为 partial 或 whole。
+  string boundary = 5;
+  // max_courses 为该分组最多计入的课程数，未设置表示不限制。
+  optional uint32 max_courses = 6;
+  // min_courses 为该分组最少需要计入的课程数，未设置表示不限制。
+  optional uint32 min_courses = 7;
+  // weight 为该分组在 group_weighted 聚合中的权重。
+  string weight = 8;
+  // contribution_limit 为该分组对总分的贡献上限，未设置表示不限制。
+  optional string contribution_limit = 9;
+  // difficulty_exempt 为 true 时该分组课程不应用难度系数。
+  bool difficulty_exempt = 10;
+  // bonus_eligible 表示该分组课程是否计入加分项；未设置时默认为 true。
+  optional bool bonus_eligible = 11;
+}
+
+// CourseGroupOverride 将指定课程强制归入某个分组。
+message CourseGroupOverride {
+  // course_key 为课程稳定标识。
+  string course_key = 1;
+  // group_id 为覆盖后的目标分组。
+  string group_id = 2;
+}
+
+// ReferenceSpec 描述参考分的统计范围、统计量与回退解析器。
+message ReferenceSpec {
+  // scope 为 own_courses、group_course_term、group_course、group_all、
+  // school_course_term、school_course 或 school_all。
+  string scope = 1;
+  // stat 为 avg 或 max。
+  string stat = 2;
+  // fallback 在参考分不可用时继续解析，最多嵌套 4 层。
+  ScoreValueResolver fallback = 3;
+}
+
+// ScoreValueResolver 描述成绩原文如何解析为可计算分值。
+message ScoreValueResolver {
+  // kind 为 ignore、fixed、clamp 或 reference。
+  string kind = 1;
+  // fixed_value 在 kind 为 fixed 时给出固定分值。
+  optional string fixed_value = 2;
+  // clamp_min 在 kind 为 clamp 时给出下限。
+  optional string clamp_min = 3;
+  // clamp_max 在 kind 为 clamp 时给出上限。
+  optional string clamp_max = 4;
+  // reference 在 kind 为 reference 时给出参考分规格。
+  ReferenceSpec reference = 5;
+}
+
+// ScoreMappingRule 将原始成绩文本或数值区间映射为可计算分值。
+message ScoreMappingRule {
+  // rule_id 为映射规则稳定标识。
+  string rule_id = 1;
+  // label 为映射规则展示名称。
+  string label = 2;
+  // raw_text_in 为命中该规则的原始成绩文本列表。
+  repeated string raw_text_in = 3;
+  // numeric_min 为数值成绩下限，未设置表示不限制。
+  optional string numeric_min = 4;
+  // numeric_max 为数值成绩上限，未设置表示不限制。
+  optional string numeric_max = 5;
+  // course_matcher 限制该规则适用的课程范围。
+  CourseMatcher course_matcher = 6;
+  // course_group_in 限制该规则适用的分组标识。
+  repeated string course_group_in = 7;
+  // resolve 为命中后的分值解析方式。
+  ScoreValueResolver resolve = 8;
+}
+
+// DifficultyModifierConfig 描述按参考均分调整课程难度系数。
+message DifficultyModifierConfig {
+  // enabled 表示是否启用难度修正。
+  bool enabled = 1;
+  // base 为难度基准分，默认 "100"。
+  string base = 2;
+  // min_factor 为难度系数下限，未设置表示不限制。
+  optional string min_factor = 3;
+  // max_factor 为难度系数上限，未设置表示不限制。
+  optional string max_factor = 4;
+  // average_source 为计算难度系数所用的参考均分来源。
+  ReferenceSpec average_source = 5;
+}
+
+// BonusTerm 描述一项计入总分的加分规则。
+message BonusTerm {
+  // term_id 为加分项稳定标识。
+  string term_id = 1;
+  // label 为加分项展示名称。
+  string label = 2;
+  // kind 当前支持 counted_credit_bonus。
+  string kind = 3;
+  // rate 为加分比率。
+  string rate = 4;
+  // cap 为加分上限，未设置表示不限制。
+  optional string cap = 5;
+}
+
+// AttemptRulesV2 描述补考、重修与刷分成绩的采用策略。
+message AttemptRulesV2 {
+  // preset 支持 v1 预设及 retake_pass_line。
+  string preset = 1;
+  // makeup 为 original、actual 或 pass_line。
+  string makeup = 2;
+  // retake 为 first、latest、highest、average 或 pass_line。
+  string retake = 3;
+  // improvement 为 ignore、latest、average 或 highest。
+  string improvement = 4;
+  // multiple_makeups 为 latest 或 highest。
+  string multiple_makeups = 5;
+  // pass_line_score 为及格线分值，默认 "60"。
+  optional string pass_line_score = 6;
+}
+
+// RankingRuleSetV2 为排名 v2 的完整可计算规则集。
+message RankingRuleSetV2 {
+  // schema_version 固定为 2。
+  uint32 schema_version = 1;
+  // period 为本次计算使用的统计期。
+  PeriodSelection period = 2;
+  // group_rules 定义课程如何归入计分分组。
+  repeated CourseGroupRule group_rules = 3;
+  // group_policies 定义各分组的选课与计分策略。
+  repeated CourseGroupPolicy group_policies = 4;
+  // course_overrides 将指定课程强制归入某个分组。
+  repeated CourseGroupOverride course_overrides = 5;
+  // excluded_course_keys 为按课程标识排除的课程。
+  repeated string excluded_course_keys = 6;
+  // excluded_matchers 为按匹配条件排除的课程。
+  repeated CourseMatcher excluded_matchers = 7;
+  // attempts 为补考、重修与刷分采用策略。
+  AttemptRulesV2 attempts = 8;
+  // score_mappings 为原始成绩到可计算分值的映射规则。
+  repeated ScoreMappingRule score_mappings = 9;
+  // base_aggregator 为 credit_weighted、equal_weighted 或 group_weighted。
+  string base_aggregator = 10;
+  // within_group_aggregator 仅在 group_weighted 时生效，取值为
+  // credit_weighted 或 equal_weighted。
+  string within_group_aggregator = 11;
+  // difficulty 为难度修正配置。
+  DifficultyModifierConfig difficulty = 12;
+  // bonus_terms 为计入总分的加分项。
+  repeated BonusTerm bonus_terms = 13;
+}
+
+// RankingPolicyV2 在 v1 政策之上补充 v2 能力开关与参考统计约束。
+message RankingPolicyV2 {
+  // base 为沿用的 v1 排名政策。
+  RankingPolicy base = 1;
+  // allowed_reference_scopes 为当前政策允许使用的参考分范围。
+  repeated string allowed_reference_scopes = 2;
+  // allow_cross_student_max 表示是否允许跨学生取最高分作为参考。
+  bool allow_cross_student_max = 3;
+  // allow_difficulty_modifier 表示是否允许启用难度修正。
+  bool allow_difficulty_modifier = 4;
+  // reference_min_participants 为参考统计生效所需的最少参与人数。
+  uint32 reference_min_participants = 5;
+  // bundle_version 为当前规则包版本。
+  string bundle_version = 6;
+  // allow_custom_matchers 表示是否允许自定义课程匹配条件。
+  bool allow_custom_matchers = 7;
+}
+
+// RankingVersionsV2 在 v1 版本信息之上补充规则包与统计批次标识。
+message RankingVersionsV2 {
+  // base 为沿用的 v1 版本信息。
+  RankingVersions base = 1;
+  // bundle_version 为本次计算使用的规则包版本。
+  string bundle_version = 2;
+  // canonical_rule_hash 为规范化后的规则哈希。
+  string canonical_rule_hash = 3;
+  // school_statistics_batch_id 为本次使用的全校统计批次。
+  string school_statistics_batch_id = 4;
+}
+
+// FormulaOperand 为公式步骤中的一个操作数。
+message FormulaOperand {
+  // name 为操作数标识。
+  string name = 1;
+  // value 为操作数取值。
+  string value = 2;
+  // label 为操作数展示名称。
+  string label = 3;
+}
+
+// FormulaStep 记录可核验计算过程中的一个公式步骤。
+message FormulaStep {
+  // stage 为该步骤所属计算阶段。
+  string stage = 1;
+  // formula_id 为公式稳定标识。
+  string formula_id = 2;
+  // label 为步骤展示名称。
+  string label = 3;
+  // operands 为该步骤使用的操作数。
+  repeated FormulaOperand operands = 4;
+  // result 为该步骤的计算结果。
+  string result = 5;
+  // rounding_delta 为该步骤因舍入产生的差值。
+  string rounding_delta = 6;
+  // reason_code 为该步骤的原因码。
+  string reason_code = 7;
+}
+
+// BonusExplanation 解释一项加分的计入过程。
+message BonusExplanation {
+  // term_id 为加分项稳定标识。
+  string term_id = 1;
+  // label 为加分项展示名称。
+  string label = 2;
+  // kind 为加分项类型。
+  string kind = 3;
+  // eligible_credit 为计入该加分项的学分。
+  string eligible_credit = 4;
+  // rate 为加分比率。
+  string rate = 5;
+  // cap 为加分上限。
+  string cap = 6;
+  // amount 为实际计入的加分。
+  string amount = 7;
+  // rounding_delta 为该加分项因舍入产生的差值。
+  string rounding_delta = 8;
+}
+
+// GroupScoreSummary 汇总一个计分分组的均分、学分与贡献。
+message GroupScoreSummary {
+  // group_id 为分组稳定标识。
+  string group_id = 1;
+  // group_name 为分组展示名称。
+  string group_name = 2;
+  // average_score 为该分组计入课程的均分。
+  string average_score = 3;
+  // counted_credit 为该分组实际计入的学分。
+  string counted_credit = 4;
+  // included_courses 为该分组实际计入的课程数。
+  uint32 included_courses = 5;
+  // weight 为该分组权重。
+  string weight = 6;
+  // contribution 为该分组对总分的贡献。
+  string contribution = 7;
+  // rounding_delta 为该分组因舍入产生的差值。
+  string rounding_delta = 8;
+}
+
+// CourseExplanationV2 解释本人一门课程在 v2 规则下的采用与计分过程。
+message CourseExplanationV2 {
+  // course_key 为课程稳定标识。
+  string course_key = 1;
+  // course_code 为课程代码。
+  string course_code = 2;
+  // course_name 为课程名称。
+  string course_name = 3;
+  // term_code 为开课学期。
+  string term_code = 4;
+  // original_score 为原始成绩。
+  string original_score = 5;
+  // adopted_score 为规则采用后的成绩。
+  string adopted_score = 6;
+  // original_credit 为原始学分。
+  string original_credit = 7;
+  // counted_credit 为实际计入的学分。
+  string counted_credit = 8;
+  // original_type 为原始课程类型。
+  string original_type = 9;
+  // original_category 为原始课程类别。
+  string original_category = 10;
+  // matched_group_id 为命中的分组标识。
+  string matched_group_id = 11;
+  // matched_group_name 为命中的分组名称。
+  string matched_group_name = 12;
+  // group_basis 为分组依据。
+  string group_basis = 13;
+  // mapping_rule_id 为命中的成绩映射规则。
+  string mapping_rule_id = 14;
+  // reference_scope_used 为实际使用的参考分范围。
+  string reference_scope_used = 15;
+  // difficulty_factor 为该课程应用的难度系数。
+  string difficulty_factor = 16;
+  // difficulty_exempt 表示该课程是否豁免难度修正。
+  bool difficulty_exempt = 17;
+  // bonus_eligible 表示该课程是否计入加分项。
+  bool bonus_eligible = 18;
+  // included 表示该课程是否计入本次计算。
+  bool included = 19;
+  // reason 为计入或排除原因。
+  string reason = 20;
+  // contribution 为该课程对总分的贡献。
+  string contribution = 21;
+  // attempt_evidence 为成绩采用所依据的考试记录说明。
+  repeated string attempt_evidence = 22;
+}
+
+// GetRankingOptionsV2Request 请求 v2 排名选项；身份与政策由可信平台填入。
+message GetRankingOptionsV2Request {
+  // subject 为可信平台填入的排名主体。
+  RankingSubject subject = 1;
+  // policy 为当前生效的 v2 排名政策。
+  RankingPolicyV2 policy = 2;
+  // scope 为本次排名的人群或课程范围。
+  RankingScope scope = 3;
+  // period 为请求的统计期。
+  PeriodSelection period = 4;
+  // auto_latest 在未指定具体学期或学年时，自动选择本人最新有成绩的学期。
+  bool auto_latest = 5;
+  // include_courses 为 true 时，在同一次响应中附带当前范围的全量可见课程。
+  bool include_courses = 6;
+}
+
+// GetRankingOptionsV2Response 返回 v2 默认规则、可见课程与参考统计能力。
+message GetRankingOptionsV2Response {
+  // population 为本次排名对应的人群摘要。
+  PopulationSummary population = 1;
+  // profile 为本人学籍资料。
+  StudentProfile profile = 2;
+  // terms 为可选学期列表。
+  repeated TermOption terms = 3;
+  // course_types 为可见课程类型选项。
+  repeated CourseTypeOption course_types = 4;
+  // defaults 为服务端给出的 v2 默认规则。
+  RankingRuleSetV2 defaults = 5;
+  // versions 为本次选项对应的版本信息。
+  RankingVersionsV2 versions = 6;
+  // visibility_notice 为课程可见性说明。
+  string visibility_notice = 7;
+  // available_attempt_presets 为当前可用的成绩采用预设。
+  repeated string available_attempt_presets = 8;
+  // visible_courses_version 标识当前可操作的课程范围。
+  string visible_courses_version = 9;
+  // resolved_period 返回本次选项实际使用的统计期。
+  PeriodSelection resolved_period = 10;
+  // visible_courses 仅在 include_courses 为 true 时填充。
+  repeated RankingCourse visible_courses = 11;
+  // allowed_reference_scopes 为当前可用的参考分范围。
+  repeated string allowed_reference_scopes = 12;
+  // difficulty_available 表示当前是否可启用难度修正。
+  bool difficulty_available = 13;
+  // school_statistics_batch_id 为当前可用的全校统计批次。
+  string school_statistics_batch_id = 14;
+}
+
+// RuleDiagnostic 描述规则校验中的一条诊断信息。
+message RuleDiagnostic {
+  // severity 为 error、warning 或 info。
+  string severity = 1;
+  // code 为诊断稳定编码。
+  string code = 2;
+  // field 为诊断对应的规则字段路径。
+  string field = 3;
+  // message 为面向调用方的诊断说明。
+  string message = 4;
+}
+
+// PreviewCourseMatch 描述预览阶段一门本人课程的匹配结果。
+message PreviewCourseMatch {
+  // course_key 为课程稳定标识。
+  string course_key = 1;
+  // course_code 为课程代码。
+  string course_code = 2;
+  // course_name 为课程名称。
+  string course_name = 3;
+  // term_code 为开课学期。
+  string term_code = 4;
+  // original_type 为原始课程类型。
+  string original_type = 5;
+  // excluded 表示该课程是否被规则排除。
+  bool excluded = 6;
+  // exclude_reason 为排除原因，未排除时为空。
+  string exclude_reason = 7;
+  // matched_group_id 为命中的分组标识。
+  string matched_group_id = 8;
+  // matched_group_name 为命中的分组名称。
+  string matched_group_name = 9;
+  // group_basis 为分组依据。
+  string group_basis = 10;
+  // mapping_rule_id 为命中的成绩映射规则。
+  string mapping_rule_id = 11;
+}
+
+// PreviewRuleMatchesRequest 请求预览规则匹配与本人试算解释。
+message PreviewRuleMatchesRequest {
+  // subject 为可信平台填入的排名主体。
+  RankingSubject subject = 1;
+  // policy 为当前生效的 v2 排名政策。
+  RankingPolicyV2 policy = 2;
+  // scope 为本次预览的人群或课程范围。
+  RankingScope scope = 3;
+  // rules 为待预览的 v2 规则集。
+  RankingRuleSetV2 rules = 4;
+  // include_own_trace 为 true 时返回本人试算分数、加分与公式步骤。
+  bool include_own_trace = 5;
+}
+
+// PreviewRuleMatchesResponse 仅返回规则诊断与本人课程解释，不含名次或参与人数。
+message PreviewRuleMatchesResponse {
+  // valid 表示当前规则是否通过校验。
+  bool valid = 1;
+  // diagnostics 为规则校验诊断列表。
+  repeated RuleDiagnostic diagnostics = 2;
+  // matches 为本人课程的匹配结果。
+  repeated PreviewCourseMatch matches = 3;
+  // canonical_rule_hash 为规范化后的规则哈希。
+  string canonical_rule_hash = 4;
+  // versions 为本次预览对应的版本信息。
+  RankingVersionsV2 versions = 5;
+  // own_base_score 为本人试算基础分，仅在请求本人追踪时填充。
+  string own_base_score = 6;
+  // own_total_score 为本人试算总分，仅在请求本人追踪时填充。
+  string own_total_score = 7;
+  // own_bonuses 为本人试算加分解释。
+  repeated BonusExplanation own_bonuses = 8;
+  // own_formula_steps 为本人试算公式步骤。
+  repeated FormulaStep own_formula_steps = 9;
+  // own_courses 为本人课程的 v2 解释。
+  repeated CourseExplanationV2 own_courses = 10;
+}
+
+// ComputeRankingV2Request 请求按已确认的 v2 规则实时计算本人排名。
+message ComputeRankingV2Request {
+  // subject 为可信平台填入的排名主体。
+  RankingSubject subject = 1;
+  // policy 为当前生效的 v2 排名政策。
+  RankingPolicyV2 policy = 2;
+  // scope 为本次排名的人群或课程范围。
+  RankingScope scope = 3;
+  // rules 为本次计算使用的 v2 规则集。
+  RankingRuleSetV2 rules = 4;
+  // confirmed_courses_version 为用户确认的课程范围版本。
+  string confirmed_courses_version = 5;
+  // expected_bundle_version 为调用方期望的规则包版本。
+  string expected_bundle_version = 6;
+  // operation_id 可选，仅用于请求追踪，不用于请求去重或复用结果。
+  string operation_id = 7;
+}
+
+// ComputeRankingV2Response 返回本人排名结果与可核验的计算解释。
+message ComputeRankingV2Response {
+  // outcome 为 ranked、insufficient_participants、insufficient_courses 或 not_eligible。
+  string outcome = 1;
+  // rank 为本人名次。
+  uint32 rank = 2;
+  // participants 为本次参与排名的人数。
+  uint32 participants = 3;
+  // base_score 为本人基础分。
+  string base_score = 4;
+  // total_score 为计入加分后的本人总分。
+  string total_score = 5;
+  // bonuses 为本人加分解释。
+  repeated BonusExplanation bonuses = 6;
+  // groups 为各计分分组的汇总。
+  repeated GroupScoreSummary groups = 7;
+  // formula_steps 为可核验的公式步骤。
+  repeated FormulaStep formula_steps = 8;
+  // exclusions 为按原因汇总的排除计数。
+  repeated ExclusionCount exclusions = 9;
+  // courses 为本人课程的 v2 解释。
+  repeated CourseExplanationV2 courses = 10;
+  // versions 为本次计算对应的版本信息。
+  RankingVersionsV2 versions = 11;
+  // data_cutoff 为本次计算使用的数据截止时间。
+  google.protobuf.Timestamp data_cutoff = 12;
+  // view_version 为本次计算使用的数据视图版本。
+  string view_version = 13;
+  // population 为本次排名对应的人群摘要。
+  PopulationSummary population = 14;
+  // reason 为未给出名次时的原因说明。
+  string reason = 15;
 }
