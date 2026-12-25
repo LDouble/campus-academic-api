@@ -1,6 +1,10 @@
 package tests
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 
 	pb "github.com/LDouble/campus-academic-api/pkg/academic/ranking/v1"
@@ -927,4 +931,384 @@ func TestCourseGroupPolicyAC12BoundaryRoundTrip(t *testing.T) {
 	}
 	assertCountedCredits(t, partialCourses, []string{"2", "1", "0"})
 	assertCountedCredits(t, wholeCourses, []string{"2", "2", "0"})
+}
+
+// referenceDependencyKind 描述最终规则的动态跨学生参照依赖类型。
+type referenceDependencyKind string
+
+const (
+	depGroupOnly  referenceDependencyKind = "group_only"
+	depSchoolOnly referenceDependencyKind = "school_only"
+	depMixed      referenceDependencyKind = "mixed"
+	depNone       referenceDependencyKind = "none"
+)
+
+const (
+	schoolSnapshotVersion = "school-snap-1"
+	groupSnapshotVersion  = "group-view-1"
+	mixedSnapshotVersion  = "mixed-snap-1"
+	staleSnapshotVersion  = "stale-snap"
+)
+
+func rankingProtoSource(t *testing.T) string {
+	t.Helper()
+	_, thisFile, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("无法定位契约测试文件")
+	}
+	path := filepath.Join(filepath.Dir(thisFile), "..", "proto", "academic", "ranking", "v1", "ranking.proto")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func protoCommentBlock(t *testing.T, source, marker string) string {
+	t.Helper()
+	idx := strings.Index(source, marker)
+	if idx < 0 {
+		t.Fatalf("源契约缺少标记 %q", marker)
+	}
+	start := strings.LastIndex(source[:idx], "\n")
+	if start < 0 {
+		start = 0
+	} else {
+		start++
+	}
+	end := strings.Index(source[idx:], "\n")
+	if end < 0 {
+		return source[start:]
+	}
+	// 向上收集紧邻的注释行，覆盖多行契约说明。
+	blockStart := start
+	for blockStart > 0 {
+		prevEnd := blockStart - 1
+		prevStart := strings.LastIndex(source[:prevEnd], "\n")
+		if prevStart < 0 {
+			prevStart = 0
+		} else {
+			prevStart++
+		}
+		line := strings.TrimSpace(source[prevStart:prevEnd])
+		if !strings.HasPrefix(line, "//") {
+			break
+		}
+		blockStart = prevStart
+	}
+	return source[blockStart : idx+end]
+}
+
+func assertCommentContains(t *testing.T, comment, want string) {
+	t.Helper()
+	if !strings.Contains(comment, want) {
+		t.Fatalf("契约注释缺少 %q: %q", want, comment)
+	}
+}
+
+// optionsSchoolSnapshotVersion 按政策是否开放全校参照或难度修正，给出 Options 应携带的外部数据源版本。
+func optionsSchoolSnapshotVersion(policy *pb.RankingPolicyV2, availableSchoolVersion string) string {
+	if policy == nil {
+		return ""
+	}
+	if policy.GetAllowDifficultyModifier() {
+		return availableSchoolVersion
+	}
+	for _, scope := range policy.GetAllowedReferenceScopes() {
+		if strings.HasPrefix(scope, "school_") {
+			return availableSchoolVersion
+		}
+	}
+	return ""
+}
+
+// previewSnapshotVersion 按最终规则完整可达依赖给出 Preview 应返回的参照快照版本。
+func previewSnapshotVersion(kind referenceDependencyKind) string {
+	switch kind {
+	case depGroupOnly:
+		return groupSnapshotVersion
+	case depSchoolOnly:
+		return schoolSnapshotVersion
+	case depMixed:
+		return mixedSnapshotVersion
+	default:
+		return ""
+	}
+}
+
+// confirmationRequiresPreview 表示正式计算必须回传最终规则 Preview 版本。
+func confirmationRequiresPreview(kind referenceDependencyKind) bool {
+	return kind == depGroupOnly || kind == depMixed
+}
+
+// snapshotConfirmConflict 固化缺失或过期确认值在扣次前冲突的契约语义。
+func snapshotConfirmConflict(kind referenceDependencyKind, confirmed, current string) bool {
+	if kind == depNone {
+		return false
+	}
+	return confirmed == "" || confirmed != current
+}
+
+func rulesForDependency(kind referenceDependencyKind) *pb.RankingRuleSetV2 {
+	rules := &pb.RankingRuleSetV2{
+		SchemaVersion:  2,
+		Period:         &pb.PeriodSelection{Mode: "terms", TermCodes: []string{"2026-2027-1"}},
+		Attempts:       &pb.AttemptRulesV2{Preset: "current"},
+		BaseAggregator: "credit_weighted",
+	}
+	switch kind {
+	case depGroupOnly:
+		rules.ScoreMappings = []*pb.ScoreMappingRule{{
+			RuleId:    "group-avg",
+			RawTextIn: []string{"免修"},
+			Resolve: &pb.ScoreValueResolver{
+				Kind: "reference",
+				Reference: &pb.ReferenceSpec{
+					Scope: "group_course",
+					Stat:  "avg",
+					Fallback: &pb.ScoreValueResolver{
+						Kind:       "fixed",
+						FixedValue: rankingStringPtr("60"),
+					},
+				},
+			},
+		}}
+	case depSchoolOnly:
+		rules.Difficulty = &pb.DifficultyModifierConfig{
+			Enabled: true,
+			Base:    "100",
+			AverageSource: &pb.ReferenceSpec{
+				Scope: "school_course",
+				Stat:  "avg",
+			},
+		}
+	case depMixed:
+		rules.ScoreMappings = []*pb.ScoreMappingRule{{
+			RuleId:    "group-then-school",
+			RawTextIn: []string{"免修"},
+			Resolve: &pb.ScoreValueResolver{
+				Kind: "reference",
+				Reference: &pb.ReferenceSpec{
+					Scope: "group_course",
+					Stat:  "avg",
+					Fallback: &pb.ScoreValueResolver{
+						Kind: "reference",
+						Reference: &pb.ReferenceSpec{
+							Scope: "school_course",
+							Stat:  "avg",
+						},
+					},
+				},
+			},
+		}}
+		rules.Difficulty = &pb.DifficultyModifierConfig{
+			Enabled: true,
+			Base:    "100",
+			AverageSource: &pb.ReferenceSpec{
+				Scope: "school_course_term",
+				Stat:  "avg",
+			},
+		}
+	}
+	return rules
+}
+
+func previewResponse(includeOwnTrace bool, snapshotVersion string) *pb.PreviewRuleMatchesResponse {
+	resp := &pb.PreviewRuleMatchesResponse{
+		Valid:             true,
+		CanonicalRuleHash: "rule-hash",
+		Versions: &pb.RankingVersionsV2{
+			BundleVersion:            "bundle-1",
+			CanonicalRuleHash:        "rule-hash",
+			SchoolStatisticsBatchId:  "batch-1",
+			ReferenceSnapshotVersion: snapshotVersion,
+		},
+		Matches: []*pb.PreviewCourseMatch{{CourseKey: "course-1", CourseCode: "001"}},
+	}
+	if includeOwnTrace {
+		resp.OwnBaseScore = "86.5"
+		resp.OwnTotalScore = "87.0"
+		resp.OwnCourses = []*pb.CourseExplanationV2{{CourseKey: "course-1", Included: true}}
+	}
+	return resp
+}
+
+// TestReferenceSnapshotConfirmationCallSequences 固化 Options / Preview / Compute 在四种参照依赖下的确认约定。
+func TestReferenceSnapshotConfirmationCallSequences(t *testing.T) {
+	source := rankingProtoSource(t)
+	versionsComment := protoCommentBlock(t, source, "string reference_snapshot_version = 5;")
+	assertCommentContains(t, versionsComment, "绑定最终规则全部可达动态参照依赖")
+	assertCommentContains(t, versionsComment, "可达回退链")
+	assertCommentContains(t, versionsComment, "纯同组动态依赖绑定同组固定参照视图")
+	assertCommentContains(t, versionsComment, "纯全校动态依赖绑定全校统计快照")
+	assertCommentContains(t, versionsComment, "混合依赖共同绑定两者")
+	assertCommentContains(t, versionsComment, "无动态跨学生依赖时为空串")
+
+	optionsComment := protoCommentBlock(t, source, "string reference_snapshot_version = 15;")
+	assertCommentContains(t, optionsComment, "严格限定为当前政策所开放外部参照数据源")
+	assertCommentContains(t, optionsComment, "全校统计")
+	assertCommentContains(t, optionsComment, "当政策未开放任何全校参照或难度修正能力时为空串")
+	assertCommentContains(t, optionsComment, "纯全校动态依赖且未引入同组参照")
+	assertCommentContains(t, optionsComment, "PreviewRuleMatches")
+
+	previewComment := protoCommentBlock(t, source, "message PreviewRuleMatchesResponse {")
+	assertCommentContains(t, previewComment, "include_own_trace")
+	assertCommentContains(t, previewComment, "versions.reference_snapshot_version")
+	assertCommentContains(t, previewComment, "两种取值完全一致")
+	previewVersionsComment := protoCommentBlock(t, source, "RankingVersionsV2 versions = 5;")
+	assertCommentContains(t, previewVersionsComment, "include_own_trace")
+	assertCommentContains(t, previewVersionsComment, "完整可达依赖")
+	assertCommentContains(t, previewVersionsComment, "供正式计算回传确认")
+
+	computeComment := protoCommentBlock(t, source, "string confirmed_reference_snapshot_version = 8;")
+	assertCommentContains(t, computeComment, "纯同组动态依赖")
+	assertCommentContains(t, computeComment, "纯全校动态依赖")
+	assertCommentContains(t, computeComment, "同组与全校混合依赖")
+	assertCommentContains(t, computeComment, "无动态跨学生依赖")
+	assertCommentContains(t, computeComment, "缺失或过期时服务端须在扣次前返回冲突")
+	assertCommentContains(t, computeComment, "同组数据或全校批次任一变化")
+	assertCommentContains(t, computeComment, "不受全校统计批次轮转或同组变化影响")
+
+	openPolicy := &pb.RankingPolicyV2{
+		AllowedReferenceScopes:  []string{"own_courses", "group_course", "school_course"},
+		AllowDifficultyModifier: true,
+		BundleVersion:           "bundle-1",
+	}
+	closedPolicy := &pb.RankingPolicyV2{
+		AllowedReferenceScopes:  []string{"own_courses", "group_course"},
+		AllowDifficultyModifier: false,
+		BundleVersion:           "bundle-1",
+	}
+
+	openOptionsVersion := optionsSchoolSnapshotVersion(openPolicy, schoolSnapshotVersion)
+	if openOptionsVersion != schoolSnapshotVersion {
+		t.Fatalf("开放全校参照时 Options 应携带全校快照版本: got=%q", openOptionsVersion)
+	}
+	closedOptionsVersion := optionsSchoolSnapshotVersion(closedPolicy, schoolSnapshotVersion)
+	if closedOptionsVersion != "" {
+		t.Fatalf("未开放全校参照或难度修正时 Options 版本应为空: got=%q", closedOptionsVersion)
+	}
+
+	openOptions := protoRoundTrip(t, &pb.GetRankingOptionsV2Response{
+		AllowedReferenceScopes:   openPolicy.GetAllowedReferenceScopes(),
+		DifficultyAvailable:      true,
+		SchoolStatisticsBatchId:  "batch-1",
+		ReferenceSnapshotVersion: openOptionsVersion,
+		Versions: &pb.RankingVersionsV2{
+			BundleVersion:            "bundle-1",
+			SchoolStatisticsBatchId:  "batch-1",
+			ReferenceSnapshotVersion: openOptionsVersion,
+		},
+	})
+	if openOptions.GetReferenceSnapshotVersion() != schoolSnapshotVersion {
+		t.Fatal("Options 只能携带已开放外部数据源的全校快照版本")
+	}
+	if openOptions.GetReferenceSnapshotVersion() == groupSnapshotVersion || openOptions.GetReferenceSnapshotVersion() == mixedSnapshotVersion {
+		t.Fatal("Options 不得携带同组或混合依赖的最终规则快照版本")
+	}
+
+	closedOptions := protoRoundTrip(t, &pb.GetRankingOptionsV2Response{
+		AllowedReferenceScopes:   closedPolicy.GetAllowedReferenceScopes(),
+		DifficultyAvailable:      false,
+		ReferenceSnapshotVersion: closedOptionsVersion,
+	})
+	if closedOptions.GetReferenceSnapshotVersion() != "" {
+		t.Fatalf("政策未开放外部全校数据源时 Options 版本应为空: got=%q", closedOptions.GetReferenceSnapshotVersion())
+	}
+
+	for _, tc := range []struct {
+		name              string
+		kind              referenceDependencyKind
+		mustUsePreview    bool
+		optionsMayConfirm bool
+	}{
+		{name: "纯同组动态依赖", kind: depGroupOnly, mustUsePreview: true},
+		{name: "纯全校动态依赖", kind: depSchoolOnly, optionsMayConfirm: true},
+		{name: "同组与全校混合依赖", kind: depMixed, mustUsePreview: true},
+		{name: "无动态跨学生依赖", kind: depNone},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rules := protoRoundTrip(t, rulesForDependency(tc.kind))
+			wantPreview := previewSnapshotVersion(tc.kind)
+
+			previewWithoutTrace := protoRoundTrip(t, previewResponse(false, wantPreview))
+			previewWithTrace := protoRoundTrip(t, previewResponse(true, wantPreview))
+			if previewWithoutTrace.GetVersions().GetReferenceSnapshotVersion() != wantPreview {
+				t.Fatalf("include_own_trace=false 预览快照版本错误: got=%q want=%q", previewWithoutTrace.GetVersions().GetReferenceSnapshotVersion(), wantPreview)
+			}
+			if previewWithTrace.GetVersions().GetReferenceSnapshotVersion() != previewWithoutTrace.GetVersions().GetReferenceSnapshotVersion() {
+				t.Fatalf("include_own_trace 真假预览必须返回同一参照快照版本: false=%q true=%q",
+					previewWithoutTrace.GetVersions().GetReferenceSnapshotVersion(),
+					previewWithTrace.GetVersions().GetReferenceSnapshotVersion())
+			}
+			if previewWithoutTrace.GetOwnTotalScore() != "" || len(previewWithoutTrace.GetOwnCourses()) != 0 {
+				t.Fatal("include_own_trace=false 仍须能返回参照快照版本，且不含本人试算明细")
+			}
+			if previewWithTrace.GetOwnTotalScore() == "" {
+				t.Fatal("include_own_trace=true 应返回本人试算明细")
+			}
+
+			if tc.kind == depSchoolOnly && openOptions.GetReferenceSnapshotVersion() != wantPreview {
+				t.Fatal("纯全校动态依赖时 Options 与 Preview 的全校快照版本应一致")
+			}
+			if confirmationRequiresPreview(tc.kind) && openOptions.GetReferenceSnapshotVersion() == wantPreview {
+				t.Fatal("同组或混合依赖不得把 Options 全校版本当作最终确认值")
+			}
+			if tc.kind == depNone && wantPreview != "" {
+				t.Fatal("无动态跨学生依赖时 Preview 快照版本应为空")
+			}
+
+			var confirmed string
+			switch {
+			case tc.kind == depNone:
+				confirmed = ""
+			case tc.optionsMayConfirm:
+				confirmed = openOptions.GetReferenceSnapshotVersion()
+			default:
+				confirmed = previewWithoutTrace.GetVersions().GetReferenceSnapshotVersion()
+			}
+			compute := protoRoundTrip(t, &pb.ComputeRankingV2Request{
+				Rules:                             rules,
+				ConfirmedCoursesVersion:           "courses-1",
+				ExpectedBundleVersion:             "bundle-1",
+				ConfirmedReferenceSnapshotVersion: confirmed,
+			})
+			if compute.GetConfirmedReferenceSnapshotVersion() != confirmed {
+				t.Fatalf("确认版本往返丢失: got=%q want=%q", compute.GetConfirmedReferenceSnapshotVersion(), confirmed)
+			}
+
+			if snapshotConfirmConflict(tc.kind, compute.GetConfirmedReferenceSnapshotVersion(), wantPreview) {
+				t.Fatal("按契约回传确认值后不应冲突")
+			}
+			if tc.kind != depNone {
+				if !snapshotConfirmConflict(tc.kind, "", wantPreview) {
+					t.Fatal("动态依赖缺失确认版本应在扣次前冲突")
+				}
+				if !snapshotConfirmConflict(tc.kind, staleSnapshotVersion, wantPreview) {
+					t.Fatal("动态依赖过期确认版本应在扣次前冲突")
+				}
+			} else if snapshotConfirmConflict(tc.kind, "", "") {
+				t.Fatal("无动态依赖时留空确认值不应冲突")
+			}
+
+			if tc.mustUsePreview {
+				wrongFromOptions := protoRoundTrip(t, &pb.ComputeRankingV2Request{
+					Rules:                             rules,
+					ConfirmedReferenceSnapshotVersion: openOptions.GetReferenceSnapshotVersion(),
+				})
+				if !snapshotConfirmConflict(tc.kind, wrongFromOptions.GetConfirmedReferenceSnapshotVersion(), wantPreview) {
+					t.Fatal("同组或混合依赖回传 Options 全校版本应视为未确认最终规则快照")
+				}
+			}
+			if tc.optionsMayConfirm {
+				fromPreview := protoRoundTrip(t, &pb.ComputeRankingV2Request{
+					Rules:                             rules,
+					ConfirmedReferenceSnapshotVersion: previewWithTrace.GetVersions().GetReferenceSnapshotVersion(),
+				})
+				if snapshotConfirmConflict(tc.kind, fromPreview.GetConfirmedReferenceSnapshotVersion(), wantPreview) {
+					t.Fatal("纯全校动态依赖回传 Preview 全校快照版本应可确认")
+				}
+			}
+		})
+	}
 }

@@ -4088,8 +4088,9 @@ type RankingVersionsV2 struct {
 	CanonicalRuleHash string `protobuf:"bytes,3,opt,name=canonical_rule_hash,json=canonicalRuleHash,proto3" json:"canonical_rule_hash,omitempty"`
 	// school_statistics_batch_id 为本次使用的全校统计批次。
 	SchoolStatisticsBatchId string `protobuf:"bytes,4,opt,name=school_statistics_batch_id,json=schoolStatisticsBatchId,proto3" json:"school_statistics_batch_id,omitempty"`
-	// reference_snapshot_version 为不含个人信息的参照统计快照标识，绑定本次依赖的统计口径与数据版本；
-	// 规则不依赖跨学生动态参照时为空，不受全校统计批次轮转影响。
+	// reference_snapshot_version 为不含个人信息的参照统计快照标识，绑定最终规则全部可达动态参照依赖
+	// （含可达回退链）的快照版本。纯同组动态依赖绑定同组固定参照视图；纯全校动态依赖绑定全校统计快照；
+	// 同组与全校混合依赖共同绑定两者；无动态跨学生依赖时为空串。
 	ReferenceSnapshotVersion string `protobuf:"bytes,5,opt,name=reference_snapshot_version,json=referenceSnapshotVersion,proto3" json:"reference_snapshot_version,omitempty"`
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
@@ -4991,7 +4992,10 @@ type GetRankingOptionsV2Response struct {
 	DifficultyAvailable bool `protobuf:"varint,13,opt,name=difficulty_available,json=difficultyAvailable,proto3" json:"difficulty_available,omitempty"`
 	// school_statistics_batch_id 为当前可用的全校统计批次。
 	SchoolStatisticsBatchId string `protobuf:"bytes,14,opt,name=school_statistics_batch_id,json=schoolStatisticsBatchId,proto3" json:"school_statistics_batch_id,omitempty"`
-	// reference_snapshot_version 为当前可用参照统计快照标识，供前端在正式计算时回传确认。
+	// reference_snapshot_version 严格限定为当前政策所开放外部参照数据源（即全校统计）的可用快照版本。
+	// 当政策未开放任何全校参照或难度修正能力时为空串。仅在最终规则为纯全校动态依赖且未引入同组参照时，
+	// 该版本可直接与正式计算确认值一致；凡涉及同组或混合依赖，须以 PreviewRuleMatches 返回的
+	// versions.reference_snapshot_version 为准。
 	ReferenceSnapshotVersion string `protobuf:"bytes,15,opt,name=reference_snapshot_version,json=referenceSnapshotVersion,proto3" json:"reference_snapshot_version,omitempty"`
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
@@ -5424,6 +5428,8 @@ func (x *PreviewRuleMatchesRequest) GetIncludeOwnTrace() bool {
 }
 
 // PreviewRuleMatchesResponse 仅返回规则诊断与本人课程解释，不含名次或参与人数。
+// 无论 include_own_trace 为 true 还是 false，只要规则合法，versions.reference_snapshot_version
+// 均按最终规则完整可达依赖计算，且两种取值完全一致，供正式计算回传确认。
 type PreviewRuleMatchesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// valid 表示当前规则是否通过校验。
@@ -5434,7 +5440,9 @@ type PreviewRuleMatchesResponse struct {
 	Matches []*PreviewCourseMatch `protobuf:"bytes,3,rep,name=matches,proto3" json:"matches,omitempty"`
 	// canonical_rule_hash 为规范化后的规则哈希。
 	CanonicalRuleHash string `protobuf:"bytes,4,opt,name=canonical_rule_hash,json=canonicalRuleHash,proto3" json:"canonical_rule_hash,omitempty"`
-	// versions 为本次预览对应的版本信息。
+	// versions 为本次预览对应的版本信息。无论 include_own_trace 为 true 还是 false，
+	// 只要规则合法，versions.reference_snapshot_version 均按最终规则完整可达依赖计算且两者取值完全一致，
+	// 供正式计算回传确认。
 	Versions *RankingVersionsV2 `protobuf:"bytes,5,opt,name=versions,proto3" json:"versions,omitempty"`
 	// own_base_score 为本人试算基础分，仅在请求本人追踪时填充。
 	OwnBaseScore string `protobuf:"bytes,6,opt,name=own_base_score,json=ownBaseScore,proto3" json:"own_base_score,omitempty"`
@@ -5568,8 +5576,14 @@ type ComputeRankingV2Request struct {
 	// operation_id 可选，仅用于请求追踪，不用于请求去重或复用结果。
 	OperationId string `protobuf:"bytes,7,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
 	// confirmed_reference_snapshot_version 为调用方确认的参照快照标识（不含个人信息）。
-	// 当规则依赖动态跨学生参照且当前快照与已确认版本不一致时，服务端须在扣次前返回冲突并要求重新确认；
-	// 规则不依赖跨学生动态参照时不受统计批次轮转影响。
+	// 确认与冲突语义按最终规则的动态参照依赖分为四种调用序列：
+	//  1. 纯同组动态依赖：必须回传最终规则 PreviewRuleMatchesResponse.versions.reference_snapshot_version；
+	//     缺失或过期时服务端须在扣次前返回冲突并要求重新确认。
+	//  2. 纯全校动态依赖：可回传对应 Options 或 Preview 返回的全校快照版本；
+	//     缺失或过期时服务端须在扣次前返回冲突并要求重新确认。
+	//  3. 同组与全校混合依赖：必须回传最终规则 PreviewRuleMatchesResponse.versions.reference_snapshot_version；
+	//     同组数据或全校批次任一变化均须在扣次前返回冲突并要求重新确认。
+	//  4. 无动态跨学生依赖：快照版本为空，可留空，不受全校统计批次轮转或同组变化影响。
 	ConfirmedReferenceSnapshotVersion string `protobuf:"bytes,8,opt,name=confirmed_reference_snapshot_version,json=confirmedReferenceSnapshotVersion,proto3" json:"confirmed_reference_snapshot_version,omitempty"`
 	unknownFields                     protoimpl.UnknownFields
 	sizeCache                         protoimpl.SizeCache
