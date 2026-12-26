@@ -670,21 +670,22 @@ func TestReferenceSnapshotVersionRoundTripAndCompatibility(t *testing.T) {
 		"reference_snapshot_version": 5,
 	})
 	assertExactFields(t, options, map[string]protoreflect.FieldNumber{
-		"population":                 1,
-		"profile":                    2,
-		"terms":                      3,
-		"course_types":               4,
-		"defaults":                   5,
-		"versions":                   6,
-		"visibility_notice":          7,
-		"available_attempt_presets":  8,
-		"visible_courses_version":    9,
-		"resolved_period":            10,
-		"visible_courses":            11,
-		"allowed_reference_scopes":   12,
-		"difficulty_available":       13,
-		"school_statistics_batch_id": 14,
-		"reference_snapshot_version": 15,
+		"population":                  1,
+		"profile":                     2,
+		"terms":                       3,
+		"course_types":                4,
+		"defaults":                    5,
+		"versions":                    6,
+		"visibility_notice":           7,
+		"available_attempt_presets":   8,
+		"visible_courses_version":     9,
+		"resolved_period":             10,
+		"visible_courses":             11,
+		"allowed_reference_scopes":    12,
+		"difficulty_available":        13,
+		"school_statistics_batch_id":  14,
+		"reference_snapshot_version":  15,
+		"available_course_preset_ids": 16,
 	})
 	assertExactFields(t, compute, map[string]protoreflect.FieldNumber{
 		"subject":                              1,
@@ -1332,5 +1333,49 @@ func TestReferenceSnapshotConfirmationCallSequences(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestRankingPresetCourseBatchWire(t *testing.T) {
+	req := &pb.GetRankingOptionsV2Request{PresetCourseScopes: []*pb.RankingPresetCourseScopeV2{{PresetId: "p", Period: &pb.PeriodSelection{Mode: "terms", TermCodes: []string{"T1"}}, CourseKeys: []string{"A", "B"}}}}
+	if got := protoRoundTrip(t, req); !proto.Equal(req, got) {
+		t.Fatalf("batch request round trip: %v", got)
+	}
+	fields := req.ProtoReflect().Descriptor().Fields()
+	if f := fields.ByName("preset_course_scopes"); f == nil || f.Number() != 7 {
+		t.Fatal("candidate field tag drifted")
+	}
+	if protoRoundTrip(t, &pb.GetRankingOptionsV2Response{}).GetAvailableCoursePresetIds() != nil {
+		t.Fatal("legacy response must not grant any scoped presets")
+	}
+	out := &pb.GetRankingOptionsV2Response{AvailableCoursePresetIds: []string{"p"}}
+	if !proto.Equal(out, protoRoundTrip(t, out)) {
+		t.Fatal("allowlist round trip failed")
+	}
+}
+
+// TestRankingPolicyPublishedDefaultMappingsWire preserves old policy fields,
+// and gives absent old peers an empty list rather than implicit authorization.
+func TestRankingPolicyPublishedDefaultMappingsWire(t *testing.T) {
+	policy := &pb.RankingPolicyV2{}
+	assertExactFields(t, policy, map[string]protoreflect.FieldNumber{
+		"base": 1, "allowed_reference_scopes": 2, "allow_cross_student_max": 3,
+		"allow_difficulty_modifier": 4, "reference_min_participants": 5,
+		"bundle_version": 6, "allow_custom_matchers": 7, "published_default_score_mappings": 8,
+	})
+	msg := policy.ProtoReflect()
+	field := msg.Descriptor().Fields().ByName("published_default_score_mappings")
+	if field == nil || !field.IsList() || field.Message().Name() != "ScoreMappingRule" {
+		t.Fatal("trusted default mappings must be an additive ordered ScoreMappingRule field")
+	}
+	if protoRoundTrip(t, policy).ProtoReflect().Get(field).List().Len() != 0 {
+		t.Fatal("legacy policy cannot grant implicit default mappings")
+	}
+	fixed := "90"
+	list := msg.Mutable(field).List()
+	list.Append(protoreflect.ValueOfMessage((&pb.ScoreMappingRule{RuleId: "first", Resolve: &pb.ScoreValueResolver{Kind: "fixed", FixedValue: &fixed}}).ProtoReflect()))
+	list.Append(protoreflect.ValueOfMessage((&pb.ScoreMappingRule{RuleId: "second", Resolve: &pb.ScoreValueResolver{Kind: "ignore"}}).ProtoReflect()))
+	if !proto.Equal(policy, protoRoundTrip(t, policy)) {
+		t.Fatal("published mapping ordering or contents lost on wire")
 	}
 }

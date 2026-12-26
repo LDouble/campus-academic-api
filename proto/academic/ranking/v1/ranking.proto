@@ -563,6 +563,10 @@ message RankingPolicyV2 {
   string bundle_version = 6;
   // allow_custom_matchers 表示是否允许自定义课程匹配条件。
   bool allow_custom_matchers = 7;
+  // published_default_score_mappings 是平台从已发布规则包独立传递的可信有序静态映射。
+  // 仅允许无 course_matcher、无 course_group_in、无 reference 声明的 fixed/ignore/clamp。
+  // 非公开课程只使用此表；客户端 rules 的标识、顺序及内容不构成授权，缺省不授予映射。
+  repeated ScoreMappingRule published_default_score_mappings = 8;
 }
 
 // RankingVersionsV2 在 v1 版本信息之上补充规则包与统计批次标识。
@@ -714,6 +718,17 @@ message CourseExplanationV2 {
   ReferenceUsage difficulty_reference = 24;
 }
 
+// RankingPresetCourseScopeV2 仅供可信平台批量检查某个预设依赖的显式课程键。
+// 普通分组与映射匹配器零命中合法，不属于必须存在的课程引用。
+message RankingPresetCourseScopeV2 {
+  // preset_id 对应已发布规则包内唯一的非空预设标识，最多 256 字节，不来自学生请求。
+  string preset_id = 1;
+  // period 为预设规则自身的统计期，缺省为 since_enrollment；仅携带 mode 生效的列表，最多 256 项，先去重。
+  PeriodSelection period = 2;
+  // course_keys 为单课覆盖和指定排除所引用的全部非空稳定课程键，先去重；每个候选最多 2500 项。
+  repeated string course_keys = 3;
+}
+
 // GetRankingOptionsV2Request 请求 v2 排名选项；身份与政策由可信平台填入。
 message GetRankingOptionsV2Request {
   // subject 为可信平台填入的排名主体。
@@ -728,6 +743,9 @@ message GetRankingOptionsV2Request {
   bool auto_latest = 5;
   // include_courses 为 true 时，在同一次响应中附带当前范围的全量可见课程。
   bool include_courses = 6;
+  // preset_course_scopes 为已发布且适用于当前学历的预设，限 256 项及合计 4096 个课程键。
+  // Academic 按各预设自身统计期判定，正常的一次读取不需要启用 include_courses。
+  repeated RankingPresetCourseScopeV2 preset_course_scopes = 7;
 }
 
 // GetRankingOptionsV2Response 返回 v2 默认规则、可见课程与参考统计能力。
@@ -767,6 +785,9 @@ message GetRankingOptionsV2Response {
   // 该版本可直接与正式计算确认值一致；凡涉及同组或混合依赖，须以 PreviewRuleMatches 返回的
   // versions.reference_snapshot_version 为准。
   string reference_snapshot_version = 15;
+  // available_course_preset_ids 仅返回全部显式键均在相应统计期可见的候选预设标识。
+  // 旧服务或未返回的候选都不得被当作已授权；不对外暴露具体缺失的键。
+  repeated string available_course_preset_ids = 16;
 }
 
 // RuleDiagnostic 描述规则校验中的一条诊断信息。

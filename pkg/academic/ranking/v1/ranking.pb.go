@@ -3994,8 +3994,12 @@ type RankingPolicyV2 struct {
 	BundleVersion string `protobuf:"bytes,6,opt,name=bundle_version,json=bundleVersion,proto3" json:"bundle_version,omitempty"`
 	// allow_custom_matchers 表示是否允许自定义课程匹配条件。
 	AllowCustomMatchers bool `protobuf:"varint,7,opt,name=allow_custom_matchers,json=allowCustomMatchers,proto3" json:"allow_custom_matchers,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// published_default_score_mappings 是平台从已发布规则包独立传递的可信有序静态映射。
+	// 仅允许无 course_matcher、无 course_group_in、无 reference 声明的 fixed/ignore/clamp。
+	// 非公开课程只使用此表；客户端 rules 的标识、顺序及内容不构成授权，缺省不授予映射。
+	PublishedDefaultScoreMappings []*ScoreMappingRule `protobuf:"bytes,8,rep,name=published_default_score_mappings,json=publishedDefaultScoreMappings,proto3" json:"published_default_score_mappings,omitempty"`
+	unknownFields                 protoimpl.UnknownFields
+	sizeCache                     protoimpl.SizeCache
 }
 
 func (x *RankingPolicyV2) Reset() {
@@ -4075,6 +4079,13 @@ func (x *RankingPolicyV2) GetAllowCustomMatchers() bool {
 		return x.AllowCustomMatchers
 	}
 	return false
+}
+
+func (x *RankingPolicyV2) GetPublishedDefaultScoreMappings() []*ScoreMappingRule {
+	if x != nil {
+		return x.PublishedDefaultScoreMappings
+	}
+	return nil
 }
 
 // RankingVersionsV2 在 v1 版本信息之上补充规则包与统计批次标识。
@@ -4870,6 +4881,71 @@ func (x *CourseExplanationV2) GetDifficultyReference() *ReferenceUsage {
 	return nil
 }
 
+// RankingPresetCourseScopeV2 仅供可信平台批量检查某个预设依赖的显式课程键。
+// 普通分组与映射匹配器零命中合法，不属于必须存在的课程引用。
+type RankingPresetCourseScopeV2 struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// preset_id 对应已发布规则包内唯一的非空预设标识，最多 256 字节，不来自学生请求。
+	PresetId string `protobuf:"bytes,1,opt,name=preset_id,json=presetId,proto3" json:"preset_id,omitempty"`
+	// period 为预设规则自身的统计期，缺省为 since_enrollment；仅携带 mode 生效的列表，最多 256 项，先去重。
+	Period *PeriodSelection `protobuf:"bytes,2,opt,name=period,proto3" json:"period,omitempty"`
+	// course_keys 为单课覆盖和指定排除所引用的全部非空稳定课程键，先去重；每个候选最多 2500 项。
+	CourseKeys    []string `protobuf:"bytes,3,rep,name=course_keys,json=courseKeys,proto3" json:"course_keys,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RankingPresetCourseScopeV2) Reset() {
+	*x = RankingPresetCourseScopeV2{}
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RankingPresetCourseScopeV2) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RankingPresetCourseScopeV2) ProtoMessage() {}
+
+func (x *RankingPresetCourseScopeV2) ProtoReflect() protoreflect.Message {
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RankingPresetCourseScopeV2.ProtoReflect.Descriptor instead.
+func (*RankingPresetCourseScopeV2) Descriptor() ([]byte, []int) {
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *RankingPresetCourseScopeV2) GetPresetId() string {
+	if x != nil {
+		return x.PresetId
+	}
+	return ""
+}
+
+func (x *RankingPresetCourseScopeV2) GetPeriod() *PeriodSelection {
+	if x != nil {
+		return x.Period
+	}
+	return nil
+}
+
+func (x *RankingPresetCourseScopeV2) GetCourseKeys() []string {
+	if x != nil {
+		return x.CourseKeys
+	}
+	return nil
+}
+
 // GetRankingOptionsV2Request 请求 v2 排名选项；身份与政策由可信平台填入。
 type GetRankingOptionsV2Request struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -4885,13 +4961,16 @@ type GetRankingOptionsV2Request struct {
 	AutoLatest bool `protobuf:"varint,5,opt,name=auto_latest,json=autoLatest,proto3" json:"auto_latest,omitempty"`
 	// include_courses 为 true 时，在同一次响应中附带当前范围的全量可见课程。
 	IncludeCourses bool `protobuf:"varint,6,opt,name=include_courses,json=includeCourses,proto3" json:"include_courses,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// preset_course_scopes 为已发布且适用于当前学历的预设，限 256 项及合计 4096 个课程键。
+	// Academic 按各预设自身统计期判定，正常的一次读取不需要启用 include_courses。
+	PresetCourseScopes []*RankingPresetCourseScopeV2 `protobuf:"bytes,7,rep,name=preset_course_scopes,json=presetCourseScopes,proto3" json:"preset_course_scopes,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *GetRankingOptionsV2Request) Reset() {
 	*x = GetRankingOptionsV2Request{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[58]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4903,7 +4982,7 @@ func (x *GetRankingOptionsV2Request) String() string {
 func (*GetRankingOptionsV2Request) ProtoMessage() {}
 
 func (x *GetRankingOptionsV2Request) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[58]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4916,7 +4995,7 @@ func (x *GetRankingOptionsV2Request) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRankingOptionsV2Request.ProtoReflect.Descriptor instead.
 func (*GetRankingOptionsV2Request) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{58}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *GetRankingOptionsV2Request) GetSubject() *RankingSubject {
@@ -4961,6 +5040,13 @@ func (x *GetRankingOptionsV2Request) GetIncludeCourses() bool {
 	return false
 }
 
+func (x *GetRankingOptionsV2Request) GetPresetCourseScopes() []*RankingPresetCourseScopeV2 {
+	if x != nil {
+		return x.PresetCourseScopes
+	}
+	return nil
+}
+
 // GetRankingOptionsV2Response 返回 v2 默认规则、可见课程与参考统计能力。
 type GetRankingOptionsV2Response struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -4999,13 +5085,16 @@ type GetRankingOptionsV2Response struct {
 	// 该版本可直接与正式计算确认值一致；凡涉及同组或混合依赖，须以 PreviewRuleMatches 返回的
 	// versions.reference_snapshot_version 为准。
 	ReferenceSnapshotVersion string `protobuf:"bytes,15,opt,name=reference_snapshot_version,json=referenceSnapshotVersion,proto3" json:"reference_snapshot_version,omitempty"`
+	// available_course_preset_ids 仅返回全部显式键均在相应统计期可见的候选预设标识。
+	// 旧服务或未返回的候选都不得被当作已授权；不对外暴露具体缺失的键。
+	AvailableCoursePresetIds []string `protobuf:"bytes,16,rep,name=available_course_preset_ids,json=availableCoursePresetIds,proto3" json:"available_course_preset_ids,omitempty"`
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
 }
 
 func (x *GetRankingOptionsV2Response) Reset() {
 	*x = GetRankingOptionsV2Response{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[59]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5017,7 +5106,7 @@ func (x *GetRankingOptionsV2Response) String() string {
 func (*GetRankingOptionsV2Response) ProtoMessage() {}
 
 func (x *GetRankingOptionsV2Response) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[59]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5030,7 +5119,7 @@ func (x *GetRankingOptionsV2Response) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRankingOptionsV2Response.ProtoReflect.Descriptor instead.
 func (*GetRankingOptionsV2Response) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{59}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *GetRankingOptionsV2Response) GetPopulation() *PopulationSummary {
@@ -5138,6 +5227,13 @@ func (x *GetRankingOptionsV2Response) GetReferenceSnapshotVersion() string {
 	return ""
 }
 
+func (x *GetRankingOptionsV2Response) GetAvailableCoursePresetIds() []string {
+	if x != nil {
+		return x.AvailableCoursePresetIds
+	}
+	return nil
+}
+
 // RuleDiagnostic 描述规则校验中的一条诊断信息。
 type RuleDiagnostic struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -5155,7 +5251,7 @@ type RuleDiagnostic struct {
 
 func (x *RuleDiagnostic) Reset() {
 	*x = RuleDiagnostic{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[60]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5167,7 +5263,7 @@ func (x *RuleDiagnostic) String() string {
 func (*RuleDiagnostic) ProtoMessage() {}
 
 func (x *RuleDiagnostic) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[60]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5180,7 +5276,7 @@ func (x *RuleDiagnostic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuleDiagnostic.ProtoReflect.Descriptor instead.
 func (*RuleDiagnostic) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{60}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *RuleDiagnostic) GetSeverity() string {
@@ -5242,7 +5338,7 @@ type PreviewCourseMatch struct {
 
 func (x *PreviewCourseMatch) Reset() {
 	*x = PreviewCourseMatch{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[61]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5254,7 +5350,7 @@ func (x *PreviewCourseMatch) String() string {
 func (*PreviewCourseMatch) ProtoMessage() {}
 
 func (x *PreviewCourseMatch) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[61]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5267,7 +5363,7 @@ func (x *PreviewCourseMatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewCourseMatch.ProtoReflect.Descriptor instead.
 func (*PreviewCourseMatch) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{61}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *PreviewCourseMatch) GetCourseKey() string {
@@ -5366,7 +5462,7 @@ type PreviewRuleMatchesRequest struct {
 
 func (x *PreviewRuleMatchesRequest) Reset() {
 	*x = PreviewRuleMatchesRequest{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[62]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5378,7 +5474,7 @@ func (x *PreviewRuleMatchesRequest) String() string {
 func (*PreviewRuleMatchesRequest) ProtoMessage() {}
 
 func (x *PreviewRuleMatchesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[62]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5391,7 +5487,7 @@ func (x *PreviewRuleMatchesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewRuleMatchesRequest.ProtoReflect.Descriptor instead.
 func (*PreviewRuleMatchesRequest) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{62}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *PreviewRuleMatchesRequest) GetSubject() *RankingSubject {
@@ -5462,7 +5558,7 @@ type PreviewRuleMatchesResponse struct {
 
 func (x *PreviewRuleMatchesResponse) Reset() {
 	*x = PreviewRuleMatchesResponse{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[63]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5474,7 +5570,7 @@ func (x *PreviewRuleMatchesResponse) String() string {
 func (*PreviewRuleMatchesResponse) ProtoMessage() {}
 
 func (x *PreviewRuleMatchesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[63]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5487,7 +5583,7 @@ func (x *PreviewRuleMatchesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewRuleMatchesResponse.ProtoReflect.Descriptor instead.
 func (*PreviewRuleMatchesResponse) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{63}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *PreviewRuleMatchesResponse) GetValid() bool {
@@ -5593,7 +5689,7 @@ type ComputeRankingV2Request struct {
 
 func (x *ComputeRankingV2Request) Reset() {
 	*x = ComputeRankingV2Request{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[64]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5605,7 +5701,7 @@ func (x *ComputeRankingV2Request) String() string {
 func (*ComputeRankingV2Request) ProtoMessage() {}
 
 func (x *ComputeRankingV2Request) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[64]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5618,7 +5714,7 @@ func (x *ComputeRankingV2Request) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComputeRankingV2Request.ProtoReflect.Descriptor instead.
 func (*ComputeRankingV2Request) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{64}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *ComputeRankingV2Request) GetSubject() *RankingSubject {
@@ -5716,7 +5812,7 @@ type ComputeRankingV2Response struct {
 
 func (x *ComputeRankingV2Response) Reset() {
 	*x = ComputeRankingV2Response{}
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[65]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5728,7 +5824,7 @@ func (x *ComputeRankingV2Response) String() string {
 func (*ComputeRankingV2Response) ProtoMessage() {}
 
 func (x *ComputeRankingV2Response) ProtoReflect() protoreflect.Message {
-	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[65]
+	mi := &file_academic_ranking_v1_ranking_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5741,7 +5837,7 @@ func (x *ComputeRankingV2Response) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComputeRankingV2Response.ProtoReflect.Descriptor instead.
 func (*ComputeRankingV2Response) Descriptor() ([]byte, []int) {
-	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{65}
+	return file_academic_ranking_v1_ranking_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *ComputeRankingV2Response) GetOutcome() string {
@@ -6238,7 +6334,7 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"difficulty\x18\f \x01(\v2-.academic.ranking.v1.DifficultyModifierConfigR\n" +
 	"difficulty\x12?\n" +
 	"\vbonus_terms\x18\r \x03(\v2\x1e.academic.ranking.v1.BonusTermR\n" +
-	"bonusTerms\"\x8f\x03\n" +
+	"bonusTerms\"\xff\x03\n" +
 	"\x0fRankingPolicyV2\x126\n" +
 	"\x04base\x18\x01 \x01(\v2\".academic.ranking.v1.RankingPolicyR\x04base\x128\n" +
 	"\x18allowed_reference_scopes\x18\x02 \x03(\tR\x16allowedReferenceScopes\x125\n" +
@@ -6246,7 +6342,8 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\x19allow_difficulty_modifier\x18\x04 \x01(\bR\x17allowDifficultyModifier\x12<\n" +
 	"\x1areference_min_participants\x18\x05 \x01(\rR\x18referenceMinParticipants\x12%\n" +
 	"\x0ebundle_version\x18\x06 \x01(\tR\rbundleVersion\x122\n" +
-	"\x15allow_custom_matchers\x18\a \x01(\bR\x13allowCustomMatchers\"\x9f\x02\n" +
+	"\x15allow_custom_matchers\x18\a \x01(\bR\x13allowCustomMatchers\x12n\n" +
+	" published_default_score_mappings\x18\b \x03(\v2%.academic.ranking.v1.ScoreMappingRuleR\x1dpublishedDefaultScoreMappings\"\x9f\x02\n" +
 	"\x11RankingVersionsV2\x128\n" +
 	"\x04base\x18\x01 \x01(\v2$.academic.ranking.v1.RankingVersionsR\x04base\x12%\n" +
 	"\x0ebundle_version\x18\x02 \x01(\tR\rbundleVersion\x12.\n" +
@@ -6321,7 +6418,12 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\fcontribution\x18\x15 \x01(\tR\fcontribution\x12)\n" +
 	"\x10attempt_evidence\x18\x16 \x03(\tR\x0fattemptEvidence\x12P\n" +
 	"\x11mapping_reference\x18\x17 \x01(\v2#.academic.ranking.v1.ReferenceUsageR\x10mappingReference\x12V\n" +
-	"\x14difficulty_reference\x18\x18 \x01(\v2#.academic.ranking.v1.ReferenceUsageR\x13difficultyReference\"\xda\x02\n" +
+	"\x14difficulty_reference\x18\x18 \x01(\v2#.academic.ranking.v1.ReferenceUsageR\x13difficultyReference\"\x98\x01\n" +
+	"\x1aRankingPresetCourseScopeV2\x12\x1b\n" +
+	"\tpreset_id\x18\x01 \x01(\tR\bpresetId\x12<\n" +
+	"\x06period\x18\x02 \x01(\v2$.academic.ranking.v1.PeriodSelectionR\x06period\x12\x1f\n" +
+	"\vcourse_keys\x18\x03 \x03(\tR\n" +
+	"courseKeys\"\xbd\x03\n" +
 	"\x1aGetRankingOptionsV2Request\x12=\n" +
 	"\asubject\x18\x01 \x01(\v2#.academic.ranking.v1.RankingSubjectR\asubject\x12<\n" +
 	"\x06policy\x18\x02 \x01(\v2$.academic.ranking.v1.RankingPolicyV2R\x06policy\x127\n" +
@@ -6329,7 +6431,8 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\x06period\x18\x04 \x01(\v2$.academic.ranking.v1.PeriodSelectionR\x06period\x12\x1f\n" +
 	"\vauto_latest\x18\x05 \x01(\bR\n" +
 	"autoLatest\x12'\n" +
-	"\x0finclude_courses\x18\x06 \x01(\bR\x0eincludeCourses\"\xd1\a\n" +
+	"\x0finclude_courses\x18\x06 \x01(\bR\x0eincludeCourses\x12a\n" +
+	"\x14preset_course_scopes\x18\a \x03(\v2/.academic.ranking.v1.RankingPresetCourseScopeV2R\x12presetCourseScopes\"\x90\b\n" +
 	"\x1bGetRankingOptionsV2Response\x12F\n" +
 	"\n" +
 	"population\x18\x01 \x01(\v2&.academic.ranking.v1.PopulationSummaryR\n" +
@@ -6348,7 +6451,8 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\x18allowed_reference_scopes\x18\f \x03(\tR\x16allowedReferenceScopes\x121\n" +
 	"\x14difficulty_available\x18\r \x01(\bR\x13difficultyAvailable\x12;\n" +
 	"\x1aschool_statistics_batch_id\x18\x0e \x01(\tR\x17schoolStatisticsBatchId\x12<\n" +
-	"\x1areference_snapshot_version\x18\x0f \x01(\tR\x18referenceSnapshotVersion\"p\n" +
+	"\x1areference_snapshot_version\x18\x0f \x01(\tR\x18referenceSnapshotVersion\x12=\n" +
+	"\x1bavailable_course_preset_ids\x18\x10 \x03(\tR\x18availableCoursePresetIds\"p\n" +
 	"\x0eRuleDiagnostic\x12\x1a\n" +
 	"\bseverity\x18\x01 \x01(\tR\bseverity\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x14\n" +
@@ -6450,7 +6554,7 @@ func file_academic_ranking_v1_ranking_proto_rawDescGZIP() []byte {
 	return file_academic_ranking_v1_ranking_proto_rawDescData
 }
 
-var file_academic_ranking_v1_ranking_proto_msgTypes = make([]protoimpl.MessageInfo, 66)
+var file_academic_ranking_v1_ranking_proto_msgTypes = make([]protoimpl.MessageInfo, 67)
 var file_academic_ranking_v1_ranking_proto_goTypes = []any{
 	(*RankingSubject)(nil),                    // 0: academic.ranking.v1.RankingSubject
 	(*ActualMajorValidation)(nil),             // 1: academic.ranking.v1.ActualMajorValidation
@@ -6510,15 +6614,16 @@ var file_academic_ranking_v1_ranking_proto_goTypes = []any{
 	(*GroupScoreSummary)(nil),                 // 55: academic.ranking.v1.GroupScoreSummary
 	(*ReferenceUsage)(nil),                    // 56: academic.ranking.v1.ReferenceUsage
 	(*CourseExplanationV2)(nil),               // 57: academic.ranking.v1.CourseExplanationV2
-	(*GetRankingOptionsV2Request)(nil),        // 58: academic.ranking.v1.GetRankingOptionsV2Request
-	(*GetRankingOptionsV2Response)(nil),       // 59: academic.ranking.v1.GetRankingOptionsV2Response
-	(*RuleDiagnostic)(nil),                    // 60: academic.ranking.v1.RuleDiagnostic
-	(*PreviewCourseMatch)(nil),                // 61: academic.ranking.v1.PreviewCourseMatch
-	(*PreviewRuleMatchesRequest)(nil),         // 62: academic.ranking.v1.PreviewRuleMatchesRequest
-	(*PreviewRuleMatchesResponse)(nil),        // 63: academic.ranking.v1.PreviewRuleMatchesResponse
-	(*ComputeRankingV2Request)(nil),           // 64: academic.ranking.v1.ComputeRankingV2Request
-	(*ComputeRankingV2Response)(nil),          // 65: academic.ranking.v1.ComputeRankingV2Response
-	(*timestamppb.Timestamp)(nil),             // 66: google.protobuf.Timestamp
+	(*RankingPresetCourseScopeV2)(nil),        // 58: academic.ranking.v1.RankingPresetCourseScopeV2
+	(*GetRankingOptionsV2Request)(nil),        // 59: academic.ranking.v1.GetRankingOptionsV2Request
+	(*GetRankingOptionsV2Response)(nil),       // 60: academic.ranking.v1.GetRankingOptionsV2Response
+	(*RuleDiagnostic)(nil),                    // 61: academic.ranking.v1.RuleDiagnostic
+	(*PreviewCourseMatch)(nil),                // 62: academic.ranking.v1.PreviewCourseMatch
+	(*PreviewRuleMatchesRequest)(nil),         // 63: academic.ranking.v1.PreviewRuleMatchesRequest
+	(*PreviewRuleMatchesResponse)(nil),        // 64: academic.ranking.v1.PreviewRuleMatchesResponse
+	(*ComputeRankingV2Request)(nil),           // 65: academic.ranking.v1.ComputeRankingV2Request
+	(*ComputeRankingV2Response)(nil),          // 66: academic.ranking.v1.ComputeRankingV2Response
+	(*timestamppb.Timestamp)(nil),             // 67: google.protobuf.Timestamp
 }
 var file_academic_ranking_v1_ranking_proto_depIdxs = []int32{
 	1,   // 0: academic.ranking.v1.RankingPolicy.actual_major:type_name -> academic.ranking.v1.ActualMajorValidation
@@ -6529,7 +6634,7 @@ var file_academic_ranking_v1_ranking_proto_depIdxs = []int32{
 	7,   // 5: academic.ranking.v1.RankingRuleSet.attempts:type_name -> academic.ranking.v1.AttemptRules
 	9,   // 6: academic.ranking.v1.RankingRuleSet.type_overrides:type_name -> academic.ranking.v1.CourseTypeOverride
 	10,  // 7: academic.ranking.v1.RankingRuleSet.type_merges:type_name -> academic.ranking.v1.CourseTypeMerge
-	66,  // 8: academic.ranking.v1.StudentProfile.observed_at:type_name -> google.protobuf.Timestamp
+	67,  // 8: academic.ranking.v1.StudentProfile.observed_at:type_name -> google.protobuf.Timestamp
 	0,   // 9: academic.ranking.v1.GetRankingOptionsRequest.subject:type_name -> academic.ranking.v1.RankingSubject
 	2,   // 10: academic.ranking.v1.GetRankingOptionsRequest.policy:type_name -> academic.ranking.v1.RankingPolicy
 	5,   // 11: academic.ranking.v1.GetRankingOptionsRequest.scope:type_name -> academic.ranking.v1.RankingScope
@@ -6560,9 +6665,9 @@ var file_academic_ranking_v1_ranking_proto_depIdxs = []int32{
 	25,  // 36: academic.ranking.v1.ComputeRankingResponse.exclusions:type_name -> academic.ranking.v1.ExclusionCount
 	26,  // 37: academic.ranking.v1.ComputeRankingResponse.courses:type_name -> academic.ranking.v1.CourseExplanation
 	12,  // 38: academic.ranking.v1.ComputeRankingResponse.versions:type_name -> academic.ranking.v1.RankingVersions
-	66,  // 39: academic.ranking.v1.ComputeRankingResponse.data_cutoff:type_name -> google.protobuf.Timestamp
+	67,  // 39: academic.ranking.v1.ComputeRankingResponse.data_cutoff:type_name -> google.protobuf.Timestamp
 	13,  // 40: academic.ranking.v1.ComputeRankingResponse.population:type_name -> academic.ranking.v1.PopulationSummary
-	66,  // 41: academic.ranking.v1.ActualMajorSelection.updated_at:type_name -> google.protobuf.Timestamp
+	67,  // 41: academic.ranking.v1.ActualMajorSelection.updated_at:type_name -> google.protobuf.Timestamp
 	0,   // 42: academic.ranking.v1.GetActualMajorRequest.subject:type_name -> academic.ranking.v1.RankingSubject
 	2,   // 43: academic.ranking.v1.GetActualMajorRequest.policy:type_name -> academic.ranking.v1.RankingPolicy
 	28,  // 44: academic.ranking.v1.GetActualMajorResponse.selection:type_name -> academic.ranking.v1.ActualMajorSelection
@@ -6590,71 +6695,74 @@ var file_academic_ranking_v1_ranking_proto_depIdxs = []int32{
 	46,  // 66: academic.ranking.v1.RankingRuleSetV2.difficulty:type_name -> academic.ranking.v1.DifficultyModifierConfig
 	47,  // 67: academic.ranking.v1.RankingRuleSetV2.bonus_terms:type_name -> academic.ranking.v1.BonusTerm
 	2,   // 68: academic.ranking.v1.RankingPolicyV2.base:type_name -> academic.ranking.v1.RankingPolicy
-	12,  // 69: academic.ranking.v1.RankingVersionsV2.base:type_name -> academic.ranking.v1.RankingVersions
-	52,  // 70: academic.ranking.v1.FormulaStep.operands:type_name -> academic.ranking.v1.FormulaOperand
-	56,  // 71: academic.ranking.v1.CourseExplanationV2.mapping_reference:type_name -> academic.ranking.v1.ReferenceUsage
-	56,  // 72: academic.ranking.v1.CourseExplanationV2.difficulty_reference:type_name -> academic.ranking.v1.ReferenceUsage
-	0,   // 73: academic.ranking.v1.GetRankingOptionsV2Request.subject:type_name -> academic.ranking.v1.RankingSubject
-	50,  // 74: academic.ranking.v1.GetRankingOptionsV2Request.policy:type_name -> academic.ranking.v1.RankingPolicyV2
-	5,   // 75: academic.ranking.v1.GetRankingOptionsV2Request.scope:type_name -> academic.ranking.v1.RankingScope
-	6,   // 76: academic.ranking.v1.GetRankingOptionsV2Request.period:type_name -> academic.ranking.v1.PeriodSelection
-	13,  // 77: academic.ranking.v1.GetRankingOptionsV2Response.population:type_name -> academic.ranking.v1.PopulationSummary
-	14,  // 78: academic.ranking.v1.GetRankingOptionsV2Response.profile:type_name -> academic.ranking.v1.StudentProfile
-	15,  // 79: academic.ranking.v1.GetRankingOptionsV2Response.terms:type_name -> academic.ranking.v1.TermOption
-	16,  // 80: academic.ranking.v1.GetRankingOptionsV2Response.course_types:type_name -> academic.ranking.v1.CourseTypeOption
-	49,  // 81: academic.ranking.v1.GetRankingOptionsV2Response.defaults:type_name -> academic.ranking.v1.RankingRuleSetV2
-	51,  // 82: academic.ranking.v1.GetRankingOptionsV2Response.versions:type_name -> academic.ranking.v1.RankingVersionsV2
-	6,   // 83: academic.ranking.v1.GetRankingOptionsV2Response.resolved_period:type_name -> academic.ranking.v1.PeriodSelection
-	17,  // 84: academic.ranking.v1.GetRankingOptionsV2Response.visible_courses:type_name -> academic.ranking.v1.RankingCourse
-	0,   // 85: academic.ranking.v1.PreviewRuleMatchesRequest.subject:type_name -> academic.ranking.v1.RankingSubject
-	50,  // 86: academic.ranking.v1.PreviewRuleMatchesRequest.policy:type_name -> academic.ranking.v1.RankingPolicyV2
-	5,   // 87: academic.ranking.v1.PreviewRuleMatchesRequest.scope:type_name -> academic.ranking.v1.RankingScope
-	49,  // 88: academic.ranking.v1.PreviewRuleMatchesRequest.rules:type_name -> academic.ranking.v1.RankingRuleSetV2
-	60,  // 89: academic.ranking.v1.PreviewRuleMatchesResponse.diagnostics:type_name -> academic.ranking.v1.RuleDiagnostic
-	61,  // 90: academic.ranking.v1.PreviewRuleMatchesResponse.matches:type_name -> academic.ranking.v1.PreviewCourseMatch
-	51,  // 91: academic.ranking.v1.PreviewRuleMatchesResponse.versions:type_name -> academic.ranking.v1.RankingVersionsV2
-	54,  // 92: academic.ranking.v1.PreviewRuleMatchesResponse.own_bonuses:type_name -> academic.ranking.v1.BonusExplanation
-	53,  // 93: academic.ranking.v1.PreviewRuleMatchesResponse.own_formula_steps:type_name -> academic.ranking.v1.FormulaStep
-	57,  // 94: academic.ranking.v1.PreviewRuleMatchesResponse.own_courses:type_name -> academic.ranking.v1.CourseExplanationV2
-	0,   // 95: academic.ranking.v1.ComputeRankingV2Request.subject:type_name -> academic.ranking.v1.RankingSubject
-	50,  // 96: academic.ranking.v1.ComputeRankingV2Request.policy:type_name -> academic.ranking.v1.RankingPolicyV2
-	5,   // 97: academic.ranking.v1.ComputeRankingV2Request.scope:type_name -> academic.ranking.v1.RankingScope
-	49,  // 98: academic.ranking.v1.ComputeRankingV2Request.rules:type_name -> academic.ranking.v1.RankingRuleSetV2
-	54,  // 99: academic.ranking.v1.ComputeRankingV2Response.bonuses:type_name -> academic.ranking.v1.BonusExplanation
-	55,  // 100: academic.ranking.v1.ComputeRankingV2Response.groups:type_name -> academic.ranking.v1.GroupScoreSummary
-	53,  // 101: academic.ranking.v1.ComputeRankingV2Response.formula_steps:type_name -> academic.ranking.v1.FormulaStep
-	25,  // 102: academic.ranking.v1.ComputeRankingV2Response.exclusions:type_name -> academic.ranking.v1.ExclusionCount
-	57,  // 103: academic.ranking.v1.ComputeRankingV2Response.courses:type_name -> academic.ranking.v1.CourseExplanationV2
-	51,  // 104: academic.ranking.v1.ComputeRankingV2Response.versions:type_name -> academic.ranking.v1.RankingVersionsV2
-	66,  // 105: academic.ranking.v1.ComputeRankingV2Response.data_cutoff:type_name -> google.protobuf.Timestamp
-	13,  // 106: academic.ranking.v1.ComputeRankingV2Response.population:type_name -> academic.ranking.v1.PopulationSummary
-	18,  // 107: academic.ranking.v1.AcademicRankingService.GetRankingOptions:input_type -> academic.ranking.v1.GetRankingOptionsRequest
-	20,  // 108: academic.ranking.v1.AcademicRankingService.ListRankingCourses:input_type -> academic.ranking.v1.ListRankingCoursesRequest
-	22,  // 109: academic.ranking.v1.AcademicRankingService.PrepareRanking:input_type -> academic.ranking.v1.PrepareRankingRequest
-	24,  // 110: academic.ranking.v1.AcademicRankingService.ComputeRanking:input_type -> academic.ranking.v1.ComputeRankingRequest
-	30,  // 111: academic.ranking.v1.AcademicRankingService.GetActualMajor:input_type -> academic.ranking.v1.GetActualMajorRequest
-	32,  // 112: academic.ranking.v1.AcademicRankingService.ListActualMajorCandidates:input_type -> academic.ranking.v1.ListActualMajorCandidatesRequest
-	34,  // 113: academic.ranking.v1.AcademicRankingService.SaveActualMajor:input_type -> academic.ranking.v1.SaveActualMajorRequest
-	36,  // 114: academic.ranking.v1.AcademicRankingService.RebuildProjection:input_type -> academic.ranking.v1.RebuildProjectionRequest
-	58,  // 115: academic.ranking.v1.AcademicRankingService.GetRankingOptionsV2:input_type -> academic.ranking.v1.GetRankingOptionsV2Request
-	62,  // 116: academic.ranking.v1.AcademicRankingService.PreviewRuleMatches:input_type -> academic.ranking.v1.PreviewRuleMatchesRequest
-	64,  // 117: academic.ranking.v1.AcademicRankingService.ComputeRankingV2:input_type -> academic.ranking.v1.ComputeRankingV2Request
-	19,  // 118: academic.ranking.v1.AcademicRankingService.GetRankingOptions:output_type -> academic.ranking.v1.GetRankingOptionsResponse
-	21,  // 119: academic.ranking.v1.AcademicRankingService.ListRankingCourses:output_type -> academic.ranking.v1.ListRankingCoursesResponse
-	23,  // 120: academic.ranking.v1.AcademicRankingService.PrepareRanking:output_type -> academic.ranking.v1.PrepareRankingResponse
-	27,  // 121: academic.ranking.v1.AcademicRankingService.ComputeRanking:output_type -> academic.ranking.v1.ComputeRankingResponse
-	31,  // 122: academic.ranking.v1.AcademicRankingService.GetActualMajor:output_type -> academic.ranking.v1.GetActualMajorResponse
-	33,  // 123: academic.ranking.v1.AcademicRankingService.ListActualMajorCandidates:output_type -> academic.ranking.v1.ListActualMajorCandidatesResponse
-	35,  // 124: academic.ranking.v1.AcademicRankingService.SaveActualMajor:output_type -> academic.ranking.v1.SaveActualMajorResponse
-	37,  // 125: academic.ranking.v1.AcademicRankingService.RebuildProjection:output_type -> academic.ranking.v1.RebuildProjectionResponse
-	59,  // 126: academic.ranking.v1.AcademicRankingService.GetRankingOptionsV2:output_type -> academic.ranking.v1.GetRankingOptionsV2Response
-	63,  // 127: academic.ranking.v1.AcademicRankingService.PreviewRuleMatches:output_type -> academic.ranking.v1.PreviewRuleMatchesResponse
-	65,  // 128: academic.ranking.v1.AcademicRankingService.ComputeRankingV2:output_type -> academic.ranking.v1.ComputeRankingV2Response
-	118, // [118:129] is the sub-list for method output_type
-	107, // [107:118] is the sub-list for method input_type
-	107, // [107:107] is the sub-list for extension type_name
-	107, // [107:107] is the sub-list for extension extendee
-	0,   // [0:107] is the sub-list for field type_name
+	45,  // 69: academic.ranking.v1.RankingPolicyV2.published_default_score_mappings:type_name -> academic.ranking.v1.ScoreMappingRule
+	12,  // 70: academic.ranking.v1.RankingVersionsV2.base:type_name -> academic.ranking.v1.RankingVersions
+	52,  // 71: academic.ranking.v1.FormulaStep.operands:type_name -> academic.ranking.v1.FormulaOperand
+	56,  // 72: academic.ranking.v1.CourseExplanationV2.mapping_reference:type_name -> academic.ranking.v1.ReferenceUsage
+	56,  // 73: academic.ranking.v1.CourseExplanationV2.difficulty_reference:type_name -> academic.ranking.v1.ReferenceUsage
+	6,   // 74: academic.ranking.v1.RankingPresetCourseScopeV2.period:type_name -> academic.ranking.v1.PeriodSelection
+	0,   // 75: academic.ranking.v1.GetRankingOptionsV2Request.subject:type_name -> academic.ranking.v1.RankingSubject
+	50,  // 76: academic.ranking.v1.GetRankingOptionsV2Request.policy:type_name -> academic.ranking.v1.RankingPolicyV2
+	5,   // 77: academic.ranking.v1.GetRankingOptionsV2Request.scope:type_name -> academic.ranking.v1.RankingScope
+	6,   // 78: academic.ranking.v1.GetRankingOptionsV2Request.period:type_name -> academic.ranking.v1.PeriodSelection
+	58,  // 79: academic.ranking.v1.GetRankingOptionsV2Request.preset_course_scopes:type_name -> academic.ranking.v1.RankingPresetCourseScopeV2
+	13,  // 80: academic.ranking.v1.GetRankingOptionsV2Response.population:type_name -> academic.ranking.v1.PopulationSummary
+	14,  // 81: academic.ranking.v1.GetRankingOptionsV2Response.profile:type_name -> academic.ranking.v1.StudentProfile
+	15,  // 82: academic.ranking.v1.GetRankingOptionsV2Response.terms:type_name -> academic.ranking.v1.TermOption
+	16,  // 83: academic.ranking.v1.GetRankingOptionsV2Response.course_types:type_name -> academic.ranking.v1.CourseTypeOption
+	49,  // 84: academic.ranking.v1.GetRankingOptionsV2Response.defaults:type_name -> academic.ranking.v1.RankingRuleSetV2
+	51,  // 85: academic.ranking.v1.GetRankingOptionsV2Response.versions:type_name -> academic.ranking.v1.RankingVersionsV2
+	6,   // 86: academic.ranking.v1.GetRankingOptionsV2Response.resolved_period:type_name -> academic.ranking.v1.PeriodSelection
+	17,  // 87: academic.ranking.v1.GetRankingOptionsV2Response.visible_courses:type_name -> academic.ranking.v1.RankingCourse
+	0,   // 88: academic.ranking.v1.PreviewRuleMatchesRequest.subject:type_name -> academic.ranking.v1.RankingSubject
+	50,  // 89: academic.ranking.v1.PreviewRuleMatchesRequest.policy:type_name -> academic.ranking.v1.RankingPolicyV2
+	5,   // 90: academic.ranking.v1.PreviewRuleMatchesRequest.scope:type_name -> academic.ranking.v1.RankingScope
+	49,  // 91: academic.ranking.v1.PreviewRuleMatchesRequest.rules:type_name -> academic.ranking.v1.RankingRuleSetV2
+	61,  // 92: academic.ranking.v1.PreviewRuleMatchesResponse.diagnostics:type_name -> academic.ranking.v1.RuleDiagnostic
+	62,  // 93: academic.ranking.v1.PreviewRuleMatchesResponse.matches:type_name -> academic.ranking.v1.PreviewCourseMatch
+	51,  // 94: academic.ranking.v1.PreviewRuleMatchesResponse.versions:type_name -> academic.ranking.v1.RankingVersionsV2
+	54,  // 95: academic.ranking.v1.PreviewRuleMatchesResponse.own_bonuses:type_name -> academic.ranking.v1.BonusExplanation
+	53,  // 96: academic.ranking.v1.PreviewRuleMatchesResponse.own_formula_steps:type_name -> academic.ranking.v1.FormulaStep
+	57,  // 97: academic.ranking.v1.PreviewRuleMatchesResponse.own_courses:type_name -> academic.ranking.v1.CourseExplanationV2
+	0,   // 98: academic.ranking.v1.ComputeRankingV2Request.subject:type_name -> academic.ranking.v1.RankingSubject
+	50,  // 99: academic.ranking.v1.ComputeRankingV2Request.policy:type_name -> academic.ranking.v1.RankingPolicyV2
+	5,   // 100: academic.ranking.v1.ComputeRankingV2Request.scope:type_name -> academic.ranking.v1.RankingScope
+	49,  // 101: academic.ranking.v1.ComputeRankingV2Request.rules:type_name -> academic.ranking.v1.RankingRuleSetV2
+	54,  // 102: academic.ranking.v1.ComputeRankingV2Response.bonuses:type_name -> academic.ranking.v1.BonusExplanation
+	55,  // 103: academic.ranking.v1.ComputeRankingV2Response.groups:type_name -> academic.ranking.v1.GroupScoreSummary
+	53,  // 104: academic.ranking.v1.ComputeRankingV2Response.formula_steps:type_name -> academic.ranking.v1.FormulaStep
+	25,  // 105: academic.ranking.v1.ComputeRankingV2Response.exclusions:type_name -> academic.ranking.v1.ExclusionCount
+	57,  // 106: academic.ranking.v1.ComputeRankingV2Response.courses:type_name -> academic.ranking.v1.CourseExplanationV2
+	51,  // 107: academic.ranking.v1.ComputeRankingV2Response.versions:type_name -> academic.ranking.v1.RankingVersionsV2
+	67,  // 108: academic.ranking.v1.ComputeRankingV2Response.data_cutoff:type_name -> google.protobuf.Timestamp
+	13,  // 109: academic.ranking.v1.ComputeRankingV2Response.population:type_name -> academic.ranking.v1.PopulationSummary
+	18,  // 110: academic.ranking.v1.AcademicRankingService.GetRankingOptions:input_type -> academic.ranking.v1.GetRankingOptionsRequest
+	20,  // 111: academic.ranking.v1.AcademicRankingService.ListRankingCourses:input_type -> academic.ranking.v1.ListRankingCoursesRequest
+	22,  // 112: academic.ranking.v1.AcademicRankingService.PrepareRanking:input_type -> academic.ranking.v1.PrepareRankingRequest
+	24,  // 113: academic.ranking.v1.AcademicRankingService.ComputeRanking:input_type -> academic.ranking.v1.ComputeRankingRequest
+	30,  // 114: academic.ranking.v1.AcademicRankingService.GetActualMajor:input_type -> academic.ranking.v1.GetActualMajorRequest
+	32,  // 115: academic.ranking.v1.AcademicRankingService.ListActualMajorCandidates:input_type -> academic.ranking.v1.ListActualMajorCandidatesRequest
+	34,  // 116: academic.ranking.v1.AcademicRankingService.SaveActualMajor:input_type -> academic.ranking.v1.SaveActualMajorRequest
+	36,  // 117: academic.ranking.v1.AcademicRankingService.RebuildProjection:input_type -> academic.ranking.v1.RebuildProjectionRequest
+	59,  // 118: academic.ranking.v1.AcademicRankingService.GetRankingOptionsV2:input_type -> academic.ranking.v1.GetRankingOptionsV2Request
+	63,  // 119: academic.ranking.v1.AcademicRankingService.PreviewRuleMatches:input_type -> academic.ranking.v1.PreviewRuleMatchesRequest
+	65,  // 120: academic.ranking.v1.AcademicRankingService.ComputeRankingV2:input_type -> academic.ranking.v1.ComputeRankingV2Request
+	19,  // 121: academic.ranking.v1.AcademicRankingService.GetRankingOptions:output_type -> academic.ranking.v1.GetRankingOptionsResponse
+	21,  // 122: academic.ranking.v1.AcademicRankingService.ListRankingCourses:output_type -> academic.ranking.v1.ListRankingCoursesResponse
+	23,  // 123: academic.ranking.v1.AcademicRankingService.PrepareRanking:output_type -> academic.ranking.v1.PrepareRankingResponse
+	27,  // 124: academic.ranking.v1.AcademicRankingService.ComputeRanking:output_type -> academic.ranking.v1.ComputeRankingResponse
+	31,  // 125: academic.ranking.v1.AcademicRankingService.GetActualMajor:output_type -> academic.ranking.v1.GetActualMajorResponse
+	33,  // 126: academic.ranking.v1.AcademicRankingService.ListActualMajorCandidates:output_type -> academic.ranking.v1.ListActualMajorCandidatesResponse
+	35,  // 127: academic.ranking.v1.AcademicRankingService.SaveActualMajor:output_type -> academic.ranking.v1.SaveActualMajorResponse
+	37,  // 128: academic.ranking.v1.AcademicRankingService.RebuildProjection:output_type -> academic.ranking.v1.RebuildProjectionResponse
+	60,  // 129: academic.ranking.v1.AcademicRankingService.GetRankingOptionsV2:output_type -> academic.ranking.v1.GetRankingOptionsV2Response
+	64,  // 130: academic.ranking.v1.AcademicRankingService.PreviewRuleMatches:output_type -> academic.ranking.v1.PreviewRuleMatchesResponse
+	66,  // 131: academic.ranking.v1.AcademicRankingService.ComputeRankingV2:output_type -> academic.ranking.v1.ComputeRankingV2Response
+	121, // [121:132] is the sub-list for method output_type
+	110, // [110:121] is the sub-list for method input_type
+	110, // [110:110] is the sub-list for extension type_name
+	110, // [110:110] is the sub-list for extension extendee
+	0,   // [0:110] is the sub-list for field type_name
 }
 
 func init() { file_academic_ranking_v1_ranking_proto_init() }
@@ -6680,7 +6788,7 @@ func file_academic_ranking_v1_ranking_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_academic_ranking_v1_ranking_proto_rawDesc), len(file_academic_ranking_v1_ranking_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   66,
+			NumMessages:   67,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
