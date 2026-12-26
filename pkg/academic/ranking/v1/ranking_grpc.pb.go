@@ -27,6 +27,9 @@ const (
 	AcademicRankingService_ListActualMajorCandidates_FullMethodName = "/academic.ranking.v1.AcademicRankingService/ListActualMajorCandidates"
 	AcademicRankingService_SaveActualMajor_FullMethodName           = "/academic.ranking.v1.AcademicRankingService/SaveActualMajor"
 	AcademicRankingService_RebuildProjection_FullMethodName         = "/academic.ranking.v1.AcademicRankingService/RebuildProjection"
+	AcademicRankingService_GetRankingOptionsV2_FullMethodName       = "/academic.ranking.v1.AcademicRankingService/GetRankingOptionsV2"
+	AcademicRankingService_PreviewRuleMatches_FullMethodName        = "/academic.ranking.v1.AcademicRankingService/PreviewRuleMatches"
+	AcademicRankingService_ComputeRankingV2_FullMethodName          = "/academic.ranking.v1.AcademicRankingService/ComputeRankingV2"
 )
 
 // AcademicRankingServiceClient is the client API for AcademicRankingService service.
@@ -46,6 +49,12 @@ type AcademicRankingServiceClient interface {
 	ListActualMajorCandidates(ctx context.Context, in *ListActualMajorCandidatesRequest, opts ...grpc.CallOption) (*ListActualMajorCandidatesResponse, error)
 	SaveActualMajor(ctx context.Context, in *SaveActualMajorRequest, opts ...grpc.CallOption) (*SaveActualMajorResponse, error)
 	RebuildProjection(ctx context.Context, in *RebuildProjectionRequest, opts ...grpc.CallOption) (*RebuildProjectionResponse, error)
+	// GetRankingOptionsV2 返回 v2 规则默认值、可见课程范围与参考统计能力。
+	GetRankingOptionsV2(ctx context.Context, in *GetRankingOptionsV2Request, opts ...grpc.CallOption) (*GetRankingOptionsV2Response, error)
+	// PreviewRuleMatches 预览规则匹配与本人试算解释，不返回名次或参与人数。
+	PreviewRuleMatches(ctx context.Context, in *PreviewRuleMatchesRequest, opts ...grpc.CallOption) (*PreviewRuleMatchesResponse, error)
+	// ComputeRankingV2 按已确认的 v2 规则实时计算本人排名。
+	ComputeRankingV2(ctx context.Context, in *ComputeRankingV2Request, opts ...grpc.CallOption) (*ComputeRankingV2Response, error)
 }
 
 type academicRankingServiceClient struct {
@@ -136,6 +145,36 @@ func (c *academicRankingServiceClient) RebuildProjection(ctx context.Context, in
 	return out, nil
 }
 
+func (c *academicRankingServiceClient) GetRankingOptionsV2(ctx context.Context, in *GetRankingOptionsV2Request, opts ...grpc.CallOption) (*GetRankingOptionsV2Response, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetRankingOptionsV2Response)
+	err := c.cc.Invoke(ctx, AcademicRankingService_GetRankingOptionsV2_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *academicRankingServiceClient) PreviewRuleMatches(ctx context.Context, in *PreviewRuleMatchesRequest, opts ...grpc.CallOption) (*PreviewRuleMatchesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PreviewRuleMatchesResponse)
+	err := c.cc.Invoke(ctx, AcademicRankingService_PreviewRuleMatches_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *academicRankingServiceClient) ComputeRankingV2(ctx context.Context, in *ComputeRankingV2Request, opts ...grpc.CallOption) (*ComputeRankingV2Response, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ComputeRankingV2Response)
+	err := c.cc.Invoke(ctx, AcademicRankingService_ComputeRankingV2_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AcademicRankingServiceServer is the server API for AcademicRankingService service.
 // All implementations must embed UnimplementedAcademicRankingServiceServer
 // for forward compatibility.
@@ -153,6 +192,12 @@ type AcademicRankingServiceServer interface {
 	ListActualMajorCandidates(context.Context, *ListActualMajorCandidatesRequest) (*ListActualMajorCandidatesResponse, error)
 	SaveActualMajor(context.Context, *SaveActualMajorRequest) (*SaveActualMajorResponse, error)
 	RebuildProjection(context.Context, *RebuildProjectionRequest) (*RebuildProjectionResponse, error)
+	// GetRankingOptionsV2 返回 v2 规则默认值、可见课程范围与参考统计能力。
+	GetRankingOptionsV2(context.Context, *GetRankingOptionsV2Request) (*GetRankingOptionsV2Response, error)
+	// PreviewRuleMatches 预览规则匹配与本人试算解释，不返回名次或参与人数。
+	PreviewRuleMatches(context.Context, *PreviewRuleMatchesRequest) (*PreviewRuleMatchesResponse, error)
+	// ComputeRankingV2 按已确认的 v2 规则实时计算本人排名。
+	ComputeRankingV2(context.Context, *ComputeRankingV2Request) (*ComputeRankingV2Response, error)
 	mustEmbedUnimplementedAcademicRankingServiceServer()
 }
 
@@ -186,6 +231,15 @@ func (UnimplementedAcademicRankingServiceServer) SaveActualMajor(context.Context
 }
 func (UnimplementedAcademicRankingServiceServer) RebuildProjection(context.Context, *RebuildProjectionRequest) (*RebuildProjectionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RebuildProjection not implemented")
+}
+func (UnimplementedAcademicRankingServiceServer) GetRankingOptionsV2(context.Context, *GetRankingOptionsV2Request) (*GetRankingOptionsV2Response, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetRankingOptionsV2 not implemented")
+}
+func (UnimplementedAcademicRankingServiceServer) PreviewRuleMatches(context.Context, *PreviewRuleMatchesRequest) (*PreviewRuleMatchesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PreviewRuleMatches not implemented")
+}
+func (UnimplementedAcademicRankingServiceServer) ComputeRankingV2(context.Context, *ComputeRankingV2Request) (*ComputeRankingV2Response, error) {
+	return nil, status.Error(codes.Unimplemented, "method ComputeRankingV2 not implemented")
 }
 func (UnimplementedAcademicRankingServiceServer) mustEmbedUnimplementedAcademicRankingServiceServer() {
 }
@@ -353,6 +407,60 @@ func _AcademicRankingService_RebuildProjection_Handler(srv interface{}, ctx cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AcademicRankingService_GetRankingOptionsV2_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetRankingOptionsV2Request)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcademicRankingServiceServer).GetRankingOptionsV2(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcademicRankingService_GetRankingOptionsV2_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcademicRankingServiceServer).GetRankingOptionsV2(ctx, req.(*GetRankingOptionsV2Request))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AcademicRankingService_PreviewRuleMatches_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PreviewRuleMatchesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcademicRankingServiceServer).PreviewRuleMatches(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcademicRankingService_PreviewRuleMatches_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcademicRankingServiceServer).PreviewRuleMatches(ctx, req.(*PreviewRuleMatchesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AcademicRankingService_ComputeRankingV2_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ComputeRankingV2Request)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AcademicRankingServiceServer).ComputeRankingV2(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AcademicRankingService_ComputeRankingV2_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AcademicRankingServiceServer).ComputeRankingV2(ctx, req.(*ComputeRankingV2Request))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AcademicRankingService_ServiceDesc is the grpc.ServiceDesc for AcademicRankingService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -391,6 +499,18 @@ var AcademicRankingService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RebuildProjection",
 			Handler:    _AcademicRankingService_RebuildProjection_Handler,
+		},
+		{
+			MethodName: "GetRankingOptionsV2",
+			Handler:    _AcademicRankingService_GetRankingOptionsV2_Handler,
+		},
+		{
+			MethodName: "PreviewRuleMatches",
+			Handler:    _AcademicRankingService_PreviewRuleMatches_Handler,
+		},
+		{
+			MethodName: "ComputeRankingV2",
+			Handler:    _AcademicRankingService_ComputeRankingV2_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
