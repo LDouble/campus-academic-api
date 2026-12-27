@@ -4445,8 +4445,11 @@ type RankingVersionsV2 struct {
 	// operator_revision 为服务端已实现的 V2 算子修订号。0 表示基础能力。使用扩展算子时
 	// 须核验此字段至少为 1。使用 eligibility_only 要求至少为 2。修订号高的版本兼容此前能力。
 	OperatorRevision uint32 `protobuf:"varint,6,opt,name=operator_revision,json=operatorRevision,proto3" json:"operator_revision,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// 同一主体、绑定代次和比较人群的确认摘要。选项、有效试算、正式回执可相互比对。
+	// 不包含名次、人数或成绩，不用于授权。静态诊断尚未组人时为空。
+	ConfirmationContextVersion string `protobuf:"bytes,7,opt,name=confirmation_context_version,json=confirmationContextVersion,proto3" json:"confirmation_context_version,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
 }
 
 func (x *RankingVersionsV2) Reset() {
@@ -4519,6 +4522,13 @@ func (x *RankingVersionsV2) GetOperatorRevision() uint32 {
 		return x.OperatorRevision
 	}
 	return 0
+}
+
+func (x *RankingVersionsV2) GetConfirmationContextVersion() string {
+	if x != nil {
+		return x.ConfirmationContextVersion
+	}
+	return ""
 }
 
 // FormulaOperand 为公式步骤中的一个操作数。
@@ -6792,14 +6802,15 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\x1areference_min_participants\x18\x05 \x01(\rR\x18referenceMinParticipants\x12%\n" +
 	"\x0ebundle_version\x18\x06 \x01(\tR\rbundleVersion\x122\n" +
 	"\x15allow_custom_matchers\x18\a \x01(\bR\x13allowCustomMatchers\x12n\n" +
-	" published_default_score_mappings\x18\b \x03(\v2%.academic.ranking.v1.ScoreMappingRuleR\x1dpublishedDefaultScoreMappings\"\xcc\x02\n" +
+	" published_default_score_mappings\x18\b \x03(\v2%.academic.ranking.v1.ScoreMappingRuleR\x1dpublishedDefaultScoreMappings\"\x8e\x03\n" +
 	"\x11RankingVersionsV2\x128\n" +
 	"\x04base\x18\x01 \x01(\v2$.academic.ranking.v1.RankingVersionsR\x04base\x12%\n" +
 	"\x0ebundle_version\x18\x02 \x01(\tR\rbundleVersion\x12.\n" +
 	"\x13canonical_rule_hash\x18\x03 \x01(\tR\x11canonicalRuleHash\x12;\n" +
 	"\x1aschool_statistics_batch_id\x18\x04 \x01(\tR\x17schoolStatisticsBatchId\x12<\n" +
 	"\x1areference_snapshot_version\x18\x05 \x01(\tR\x18referenceSnapshotVersion\x12+\n" +
-	"\x11operator_revision\x18\x06 \x01(\rR\x10operatorRevision\"P\n" +
+	"\x11operator_revision\x18\x06 \x01(\rR\x10operatorRevision\x12@\n" +
+	"\x1cconfirmation_context_version\x18\a \x01(\tR\x1aconfirmationContextVersion\"P\n" +
 	"\x0eFormulaOperand\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value\x12\x14\n" +

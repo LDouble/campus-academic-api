@@ -714,11 +714,12 @@ func TestCourseExplanationV2ReferenceUsageRoundTrip(t *testing.T) {
 // TestReferenceSnapshotVersionRoundTripAndCompatibility 验证参照快照版本字段往返读写，以及新旧二进制互操作。
 func TestReferenceSnapshotVersionRoundTripAndCompatibility(t *testing.T) {
 	versions := &pb.RankingVersionsV2{
-		Base:                     &pb.RankingVersions{SchemaVersion: 2, MappingVersion: "map-1", ConfigVersion: "cfg-1"},
-		BundleVersion:            "bundle-1",
-		CanonicalRuleHash:        "rule-hash",
-		SchoolStatisticsBatchId:  "batch-1",
-		ReferenceSnapshotVersion: "ref-snap-1",
+		ConfirmationContextVersion: strings.Repeat("a", 64),
+		Base:                       &pb.RankingVersions{SchemaVersion: 2, MappingVersion: "map-1", ConfigVersion: "cfg-1"},
+		BundleVersion:              "bundle-1",
+		CanonicalRuleHash:          "rule-hash",
+		SchoolStatisticsBatchId:    "batch-1",
+		ReferenceSnapshotVersion:   "ref-snap-1",
 	}
 	options := &pb.GetRankingOptionsV2Response{
 		VisibilityNotice:         "仅本人可见",
@@ -736,12 +737,13 @@ func TestReferenceSnapshotVersionRoundTripAndCompatibility(t *testing.T) {
 	}
 
 	assertExactFields(t, versions, map[string]protoreflect.FieldNumber{
-		"base":                       1,
-		"bundle_version":             2,
-		"canonical_rule_hash":        3,
-		"school_statistics_batch_id": 4,
-		"reference_snapshot_version": 5,
-		"operator_revision":          6,
+		"base":                         1,
+		"bundle_version":               2,
+		"canonical_rule_hash":          3,
+		"school_statistics_batch_id":   4,
+		"reference_snapshot_version":   5,
+		"operator_revision":            6,
+		"confirmation_context_version": 7,
 	})
 	assertExactFields(t, options, map[string]protoreflect.FieldNumber{
 		"population":                  1,
@@ -775,6 +777,9 @@ func TestReferenceSnapshotVersionRoundTripAndCompatibility(t *testing.T) {
 
 	if protoRoundTrip(t, versions).GetReferenceSnapshotVersion() != "ref-snap-1" {
 		t.Fatal("RankingVersionsV2.reference_snapshot_version 往返丢失")
+	}
+	if protoRoundTrip(t, versions).GetConfirmationContextVersion() != strings.Repeat("a", 64) {
+		t.Fatal("试算的比较人群确认摘要往返丢失")
 	}
 	if protoRoundTrip(t, options).GetReferenceSnapshotVersion() != "ref-snap-1" {
 		t.Fatal("GetRankingOptionsV2Response.reference_snapshot_version 往返丢失")
