@@ -5474,8 +5474,11 @@ type GetRankingOptionsV2Response struct {
 	// available_course_preset_ids 仅返回全部显式键均在相应统计期可见的候选预设标识。
 	// 旧服务或未返回的候选都不得被当作已授权；不对外暴露具体缺失的键。
 	AvailableCoursePresetIds []string `protobuf:"bytes,16,rep,name=available_course_preset_ids,json=availableCoursePresetIds,proto3" json:"available_course_preset_ids,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// 可见修读所在的连续学年，按学年去重并升序排列。包括只知道学年、没有具体学期的记录。
+	// 不因此向 terms 增加未知学期。旧服务未提供时，客户端可用具体学期中出现的学年。
+	AvailableAcademicYears []string `protobuf:"bytes,17,rep,name=available_academic_years,json=availableAcademicYears,proto3" json:"available_academic_years,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *GetRankingOptionsV2Response) Reset() {
@@ -5616,6 +5619,13 @@ func (x *GetRankingOptionsV2Response) GetReferenceSnapshotVersion() string {
 func (x *GetRankingOptionsV2Response) GetAvailableCoursePresetIds() []string {
 	if x != nil {
 		return x.AvailableCoursePresetIds
+	}
+	return nil
+}
+
+func (x *GetRankingOptionsV2Response) GetAvailableAcademicYears() []string {
+	if x != nil {
+		return x.AvailableAcademicYears
 	}
 	return nil
 }
@@ -6876,7 +6886,7 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\vauto_latest\x18\x05 \x01(\bR\n" +
 	"autoLatest\x12'\n" +
 	"\x0finclude_courses\x18\x06 \x01(\bR\x0eincludeCourses\x12a\n" +
-	"\x14preset_course_scopes\x18\a \x03(\v2/.academic.ranking.v1.RankingPresetCourseScopeV2R\x12presetCourseScopes\"\x90\b\n" +
+	"\x14preset_course_scopes\x18\a \x03(\v2/.academic.ranking.v1.RankingPresetCourseScopeV2R\x12presetCourseScopes\"\xca\b\n" +
 	"\x1bGetRankingOptionsV2Response\x12F\n" +
 	"\n" +
 	"population\x18\x01 \x01(\v2&.academic.ranking.v1.PopulationSummaryR\n" +
@@ -6896,7 +6906,8 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\x14difficulty_available\x18\r \x01(\bR\x13difficultyAvailable\x12;\n" +
 	"\x1aschool_statistics_batch_id\x18\x0e \x01(\tR\x17schoolStatisticsBatchId\x12<\n" +
 	"\x1areference_snapshot_version\x18\x0f \x01(\tR\x18referenceSnapshotVersion\x12=\n" +
-	"\x1bavailable_course_preset_ids\x18\x10 \x03(\tR\x18availableCoursePresetIds\"p\n" +
+	"\x1bavailable_course_preset_ids\x18\x10 \x03(\tR\x18availableCoursePresetIds\x128\n" +
+	"\x18available_academic_years\x18\x11 \x03(\tR\x16availableAcademicYears\"p\n" +
 	"\x0eRuleDiagnostic\x12\x1a\n" +
 	"\bseverity\x18\x01 \x01(\tR\bseverity\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x14\n" +

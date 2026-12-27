@@ -722,6 +722,7 @@ func TestReferenceSnapshotVersionRoundTripAndCompatibility(t *testing.T) {
 	}
 	options := &pb.GetRankingOptionsV2Response{
 		VisibilityNotice:         "仅本人可见",
+		AvailableAcademicYears:   []string{"2025-2026"},
 		VisibleCoursesVersion:    "courses-1",
 		SchoolStatisticsBatchId:  "batch-1",
 		ReferenceSnapshotVersion: "ref-snap-1",
@@ -759,6 +760,7 @@ func TestReferenceSnapshotVersionRoundTripAndCompatibility(t *testing.T) {
 		"school_statistics_batch_id":  14,
 		"reference_snapshot_version":  15,
 		"available_course_preset_ids": 16,
+		"available_academic_years":    17,
 	})
 	assertExactFields(t, compute, map[string]protoreflect.FieldNumber{
 		"subject":                              1,
@@ -776,6 +778,10 @@ func TestReferenceSnapshotVersionRoundTripAndCompatibility(t *testing.T) {
 	}
 	if protoRoundTrip(t, options).GetReferenceSnapshotVersion() != "ref-snap-1" {
 		t.Fatal("GetRankingOptionsV2Response.reference_snapshot_version 往返丢失")
+	}
+	if got := protoRoundTrip(t, options); len(got.GetTerms()) != 0 || len(got.GetAvailableAcademicYears()) != 1 ||
+		got.GetAvailableAcademicYears()[0] != "2025-2026" {
+		t.Fatal("仅有学年的修读不应生成虚构学期或丢失学年")
 	}
 	if protoRoundTrip(t, compute).GetConfirmedReferenceSnapshotVersion() != "ref-snap-1" {
 		t.Fatal("ComputeRankingV2Request.confirmed_reference_snapshot_version 往返丢失")

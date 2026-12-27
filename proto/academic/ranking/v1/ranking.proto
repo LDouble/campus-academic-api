@@ -870,6 +870,9 @@ message GetRankingOptionsV2Response {
   // available_course_preset_ids 仅返回全部显式键均在相应统计期可见的候选预设标识。
   // 旧服务或未返回的候选都不得被当作已授权；不对外暴露具体缺失的键。
   repeated string available_course_preset_ids = 16;
+  // 可见修读所在的连续学年，按学年去重并升序排列。包括只知道学年、没有具体学期的记录。
+  // 不因此向 terms 增加未知学期。旧服务未提供时，客户端可用具体学期中出现的学年。
+  repeated string available_academic_years = 17;
 }
 
 // RuleDiagnostic 描述规则校验中的一条诊断信息。
