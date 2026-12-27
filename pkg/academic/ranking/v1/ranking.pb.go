@@ -3140,7 +3140,7 @@ type CourseGroupPolicy struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// group_id 对应 CourseGroupRule.group_id。
 	GroupId string `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	// enabled 表示该分组是否参与计分。
+	// enabled 表示是否启用该分组的取课策略。
 	Enabled bool `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	// selection 为 all、highest、earliest 或 fewest_highest。
 	// fewest_highest 要求 credit_limit 和 whole，不设 max_courses。先以最少整门达到学分上限，
@@ -3173,9 +3173,13 @@ type CourseGroupPolicy struct {
 	// 仅允许一层。取课、最低门数、难度豁免和奖励开关仍按原组。权重、系数、贡献上限只设在目标组。
 	AggregateInto string `protobuf:"bytes,12,opt,name=aggregate_into,json=aggregateInto,proto3" json:"aggregate_into,omitempty"`
 	// coefficient 仅用于 group_coefficient_sum。组均分直接乘此非负十进制系数，不除以百分数或系数和。
-	Coefficient   *string `protobuf:"bytes,13,opt,name=coefficient,proto3,oneof" json:"coefficient,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Coefficient *string `protobuf:"bytes,13,opt,name=coefficient,proto3,oneof" json:"coefficient,omitempty"`
+	// eligibility_only 仅用本组入选结果核验组内最低门数、显式引用本组的参评条件。
+	// 必须启用，不能参与合并、计分、奖励、难度或同分排序。不纳入本人的确定分参照池。
+	// 需要 operator_revision 至少为 2。
+	EligibilityOnly bool `protobuf:"varint,14,opt,name=eligibility_only,json=eligibilityOnly,proto3" json:"eligibility_only,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *CourseGroupPolicy) Reset() {
@@ -3297,6 +3301,13 @@ func (x *CourseGroupPolicy) GetCoefficient() string {
 		return *x.Coefficient
 	}
 	return ""
+}
+
+func (x *CourseGroupPolicy) GetEligibilityOnly() bool {
+	if x != nil {
+		return x.EligibilityOnly
+	}
+	return false
 }
 
 // CourseGroupOverride 将指定课程强制归入某个分组。
@@ -3882,7 +3893,7 @@ type CreditRequirementV2 struct {
 	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	// minimum_credit 为前两种条件所需的正十进制学分下限。all_passed 不填。
 	MinimumCredit *string `protobuf:"bytes,2,opt,name=minimum_credit,json=minimumCredit,proto3,oneof" json:"minimum_credit,omitempty"`
-	// group_ids 限定合并前的取课组，空列表表示全部。
+	// group_ids 限定合并前的取课组，空列表表示所有参与计分的组。只核验参评条件的组须明确列出。
 	GroupIds []string `protobuf:"bytes,3,rep,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`
 	// term_codes 非空时逐个学期独立检查，须为统计期内的具体学期。空列表表示整个统计期合并检查。
 	TermCodes     []string `protobuf:"bytes,4,rep,name=term_codes,json=termCodes,proto3" json:"term_codes,omitempty"`
@@ -4313,7 +4324,7 @@ type RankingVersionsV2 struct {
 	// 同组与全校混合依赖共同绑定两者；无动态跨学生依赖时为空串。
 	ReferenceSnapshotVersion string `protobuf:"bytes,5,opt,name=reference_snapshot_version,json=referenceSnapshotVersion,proto3" json:"reference_snapshot_version,omitempty"`
 	// operator_revision 为服务端已实现的 V2 算子修订号。0 表示基础能力。使用扩展算子时
-	// 须核验此字段至少为 1，避免旧服务忽略新增的规则字段后返回不同口径的结果。
+	// 须核验此字段至少为 1。使用 eligibility_only 要求至少为 2。修订号高的版本兼容此前能力。
 	OperatorRevision uint32 `protobuf:"varint,6,opt,name=operator_revision,json=operatorRevision,proto3" json:"operator_revision,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
@@ -4865,7 +4876,7 @@ type CourseExplanationV2 struct {
 	CourseCode string `protobuf:"bytes,2,opt,name=course_code,json=courseCode,proto3" json:"course_code,omitempty"`
 	// course_name 为课程名称。
 	CourseName string `protobuf:"bytes,3,opt,name=course_name,json=courseName,proto3" json:"course_name,omitempty"`
-	// term_code 为开课学期。
+	// term_code 为计分归属期。
 	TermCode string `protobuf:"bytes,4,opt,name=term_code,json=termCode,proto3" json:"term_code,omitempty"`
 	// original_score 为原始成绩。
 	OriginalScore string `protobuf:"bytes,5,opt,name=original_score,json=originalScore,proto3" json:"original_score,omitempty"`
@@ -4911,8 +4922,11 @@ type CourseExplanationV2 struct {
 	AggregationGroupId string `protobuf:"bytes,25,opt,name=aggregation_group_id,json=aggregationGroupId,proto3" json:"aggregation_group_id,omitempty"`
 	// study_term_code 仅在缓考改变统计期时返回原修读期，term_code 为计分归属期。
 	StudyTermCode string `protobuf:"bytes,26,opt,name=study_term_code,json=studyTermCode,proto3" json:"study_term_code,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// eligibility_credit 表示仅用于参评核验的入选学分。此时 included 为 false，counted_credit 为 0。
+	// 计分课和未入选的课程不返回此字段。
+	EligibilityCredit string `protobuf:"bytes,27,opt,name=eligibility_credit,json=eligibilityCredit,proto3" json:"eligibility_credit,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *CourseExplanationV2) Reset() {
@@ -5123,6 +5137,13 @@ func (x *CourseExplanationV2) GetAggregationGroupId() string {
 func (x *CourseExplanationV2) GetStudyTermCode() string {
 	if x != nil {
 		return x.StudyTermCode
+	}
+	return ""
+}
+
+func (x *CourseExplanationV2) GetEligibilityCredit() string {
+	if x != nil {
+		return x.EligibilityCredit
 	}
 	return ""
 }
@@ -5562,7 +5583,7 @@ type PreviewCourseMatch struct {
 	CourseCode string `protobuf:"bytes,2,opt,name=course_code,json=courseCode,proto3" json:"course_code,omitempty"`
 	// course_name 为课程名称。
 	CourseName string `protobuf:"bytes,3,opt,name=course_name,json=courseName,proto3" json:"course_name,omitempty"`
-	// term_code 为开课学期。
+	// term_code 为计分归属期。
 	TermCode string `protobuf:"bytes,4,opt,name=term_code,json=termCode,proto3" json:"term_code,omitempty"`
 	// original_type 为原始课程类型。
 	OriginalType string `protobuf:"bytes,5,opt,name=original_type,json=originalType,proto3" json:"original_type,omitempty"`
@@ -5581,8 +5602,10 @@ type PreviewCourseMatch struct {
 	// aggregation_group_id 和 study_term_code 与 CourseExplanationV2 口径相同。
 	AggregationGroupId string `protobuf:"bytes,12,opt,name=aggregation_group_id,json=aggregationGroupId,proto3" json:"aggregation_group_id,omitempty"`
 	StudyTermCode      string `protobuf:"bytes,13,opt,name=study_term_code,json=studyTermCode,proto3" json:"study_term_code,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// eligibility_credit 与 CourseExplanationV2 同义。此时 excluded 为 true。
+	EligibilityCredit string `protobuf:"bytes,14,opt,name=eligibility_credit,json=eligibilityCredit,proto3" json:"eligibility_credit,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *PreviewCourseMatch) Reset() {
@@ -5702,6 +5725,13 @@ func (x *PreviewCourseMatch) GetAggregationGroupId() string {
 func (x *PreviewCourseMatch) GetStudyTermCode() string {
 	if x != nil {
 		return x.StudyTermCode
+	}
+	return ""
+}
+
+func (x *PreviewCourseMatch) GetEligibilityCredit() string {
+	if x != nil {
+		return x.EligibilityCredit
 	}
 	return ""
 }
@@ -6502,7 +6532,7 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\x0fCourseGroupRule\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12<\n" +
-	"\amatcher\x18\x03 \x01(\v2\".academic.ranking.v1.CourseMatcherR\amatcher\"\xd4\x04\n" +
+	"\amatcher\x18\x03 \x01(\v2\".academic.ranking.v1.CourseMatcherR\amatcher\"\xff\x04\n" +
 	"\x11CourseGroupPolicy\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x1c\n" +
@@ -6519,7 +6549,8 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	" \x01(\bR\x10difficultyExempt\x12*\n" +
 	"\x0ebonus_eligible\x18\v \x01(\bH\x04R\rbonusEligible\x88\x01\x01\x12%\n" +
 	"\x0eaggregate_into\x18\f \x01(\tR\raggregateInto\x12%\n" +
-	"\vcoefficient\x18\r \x01(\tH\x05R\vcoefficient\x88\x01\x01B\x0f\n" +
+	"\vcoefficient\x18\r \x01(\tH\x05R\vcoefficient\x88\x01\x01\x12)\n" +
+	"\x10eligibility_only\x18\x0e \x01(\bR\x0feligibilityOnlyB\x0f\n" +
 	"\r_credit_limitB\x0e\n" +
 	"\f_max_coursesB\x0e\n" +
 	"\f_min_coursesB\x15\n" +
@@ -6672,7 +6703,7 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"scope_used\x18\x01 \x01(\tR\tscopeUsed\x12\x12\n" +
 	"\x04stat\x18\x02 \x01(\tR\x04stat\x12#\n" +
 	"\rfallback_used\x18\x03 \x01(\bR\ffallbackUsed\x12'\n" +
-	"\x0ffallback_reason\x18\x04 \x01(\tR\x0efallbackReason\"\xdc\b\n" +
+	"\x0ffallback_reason\x18\x04 \x01(\tR\x0efallbackReason\"\x8b\t\n" +
 	"\x13CourseExplanationV2\x12\x1d\n" +
 	"\n" +
 	"course_key\x18\x01 \x01(\tR\tcourseKey\x12\x1f\n" +
@@ -6704,7 +6735,8 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\x11mapping_reference\x18\x17 \x01(\v2#.academic.ranking.v1.ReferenceUsageR\x10mappingReference\x12V\n" +
 	"\x14difficulty_reference\x18\x18 \x01(\v2#.academic.ranking.v1.ReferenceUsageR\x13difficultyReference\x120\n" +
 	"\x14aggregation_group_id\x18\x19 \x01(\tR\x12aggregationGroupId\x12&\n" +
-	"\x0fstudy_term_code\x18\x1a \x01(\tR\rstudyTermCode\"\x98\x01\n" +
+	"\x0fstudy_term_code\x18\x1a \x01(\tR\rstudyTermCode\x12-\n" +
+	"\x12eligibility_credit\x18\x1b \x01(\tR\x11eligibilityCredit\"\x98\x01\n" +
 	"\x1aRankingPresetCourseScopeV2\x12\x1b\n" +
 	"\tpreset_id\x18\x01 \x01(\tR\bpresetId\x12<\n" +
 	"\x06period\x18\x02 \x01(\v2$.academic.ranking.v1.PeriodSelectionR\x06period\x12\x1f\n" +
@@ -6743,7 +6775,7 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\bseverity\x18\x01 \x01(\tR\bseverity\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x14\n" +
 	"\x05field\x18\x03 \x01(\tR\x05field\x12\x18\n" +
-	"\amessage\x18\x04 \x01(\tR\amessage\"\xf5\x03\n" +
+	"\amessage\x18\x04 \x01(\tR\amessage\"\xa4\x04\n" +
 	"\x12PreviewCourseMatch\x12\x1d\n" +
 	"\n" +
 	"course_key\x18\x01 \x01(\tR\tcourseKey\x12\x1f\n" +
@@ -6762,7 +6794,8 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"groupBasis\x12&\n" +
 	"\x0fmapping_rule_id\x18\v \x01(\tR\rmappingRuleId\x120\n" +
 	"\x14aggregation_group_id\x18\f \x01(\tR\x12aggregationGroupId\x12&\n" +
-	"\x0fstudy_term_code\x18\r \x01(\tR\rstudyTermCode\"\xba\x02\n" +
+	"\x0fstudy_term_code\x18\r \x01(\tR\rstudyTermCode\x12-\n" +
+	"\x12eligibility_credit\x18\x0e \x01(\tR\x11eligibilityCredit\"\xba\x02\n" +
 	"\x19PreviewRuleMatchesRequest\x12=\n" +
 	"\asubject\x18\x01 \x01(\v2#.academic.ranking.v1.RankingSubjectR\asubject\x12<\n" +
 	"\x06policy\x18\x02 \x01(\v2$.academic.ranking.v1.RankingPolicyV2R\x06policy\x127\n" +

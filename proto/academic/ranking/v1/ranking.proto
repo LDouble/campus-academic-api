@@ -398,7 +398,7 @@ message CourseGroupRule {
 message CourseGroupPolicy {
   // group_id 对应 CourseGroupRule.group_id。
   string group_id = 1;
-  // enabled 表示该分组是否参与计分。
+  // enabled 表示是否启用该分组的取课策略。
   bool enabled = 2;
   // selection 为 all、highest、earliest 或 fewest_highest。
   // fewest_highest 要求 credit_limit 和 whole，不设 max_courses。先以最少整门达到学分上限，
@@ -432,6 +432,10 @@ message CourseGroupPolicy {
   string aggregate_into = 12;
   // coefficient 仅用于 group_coefficient_sum。组均分直接乘此非负十进制系数，不除以百分数或系数和。
   optional string coefficient = 13;
+  // eligibility_only 仅用本组入选结果核验组内最低门数、显式引用本组的参评条件。
+  // 必须启用，不能参与合并、计分、奖励、难度或同分排序。不纳入本人的确定分参照池。
+  // 需要 operator_revision 至少为 2。
+  bool eligibility_only = 14;
 }
 
 // CourseGroupOverride 将指定课程强制归入某个分组。
@@ -540,7 +544,7 @@ message CreditRequirementV2 {
   string kind = 1;
   // minimum_credit 为前两种条件所需的正十进制学分下限。all_passed 不填。
   optional string minimum_credit = 2;
-  // group_ids 限定合并前的取课组，空列表表示全部。
+  // group_ids 限定合并前的取课组，空列表表示所有参与计分的组。只核验参评条件的组须明确列出。
   repeated string group_ids = 3;
   // term_codes 非空时逐个学期独立检查，须为统计期内的具体学期。空列表表示整个统计期合并检查。
   repeated string term_codes = 4;
@@ -629,7 +633,7 @@ message RankingVersionsV2 {
   // 同组与全校混合依赖共同绑定两者；无动态跨学生依赖时为空串。
   string reference_snapshot_version = 5;
   // operator_revision 为服务端已实现的 V2 算子修订号。0 表示基础能力。使用扩展算子时
-  // 须核验此字段至少为 1，避免旧服务忽略新增的规则字段后返回不同口径的结果。
+  // 须核验此字段至少为 1。使用 eligibility_only 要求至少为 2。修订号高的版本兼容此前能力。
   uint32 operator_revision = 6;
 }
 
@@ -724,7 +728,7 @@ message CourseExplanationV2 {
   string course_code = 2;
   // course_name 为课程名称。
   string course_name = 3;
-  // term_code 为开课学期。
+  // term_code 为计分归属期。
   string term_code = 4;
   // original_score 为原始成绩。
   string original_score = 5;
@@ -770,6 +774,9 @@ message CourseExplanationV2 {
   string aggregation_group_id = 25;
   // study_term_code 仅在缓考改变统计期时返回原修读期，term_code 为计分归属期。
   string study_term_code = 26;
+  // eligibility_credit 表示仅用于参评核验的入选学分。此时 included 为 false，counted_credit 为 0。
+  // 计分课和未入选的课程不返回此字段。
+  string eligibility_credit = 27;
 }
 
 // RankingPresetCourseScopeV2 仅供可信平台批量检查某个预设依赖的显式课程键。
@@ -864,7 +871,7 @@ message PreviewCourseMatch {
   string course_code = 2;
   // course_name 为课程名称。
   string course_name = 3;
-  // term_code 为开课学期。
+  // term_code 为计分归属期。
   string term_code = 4;
   // original_type 为原始课程类型。
   string original_type = 5;
@@ -883,6 +890,8 @@ message PreviewCourseMatch {
   // aggregation_group_id 和 study_term_code 与 CourseExplanationV2 口径相同。
   string aggregation_group_id = 12;
   string study_term_code = 13;
+  // eligibility_credit 与 CourseExplanationV2 同义。此时 excluded 为 true。
+  string eligibility_credit = 14;
 }
 
 // PreviewRuleMatchesRequest 请求预览规则匹配与本人试算解释。

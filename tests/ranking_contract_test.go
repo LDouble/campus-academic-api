@@ -603,9 +603,9 @@ func TestCourseExplanationV2ReferenceUsageRoundTrip(t *testing.T) {
 		"attempt_evidence":     22,
 		"mapping_reference":    23,
 		"difficulty_reference": 24,
-
 		"aggregation_group_id": 25,
 		"study_term_code":      26,
+		"eligibility_credit":   27,
 	})
 	assertExactFields(t, original.GetMappingReference(), map[string]protoreflect.FieldNumber{
 		"scope_used":      1,
