@@ -29,8 +29,12 @@ type RankingSubject struct {
 	EducationLevel string                 `protobuf:"bytes,2,opt,name=education_level,json=educationLevel,proto3" json:"education_level,omitempty"`
 	StudentNo      string                 `protobuf:"bytes,3,opt,name=student_no,json=studentNo,proto3" json:"student_no,omitempty"`
 	RequesterScope string                 `protobuf:"bytes,4,opt,name=requester_scope,json=requesterScope,proto3" json:"requester_scope,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// 由可信调用方派生的本次身份绑定范围，只用于隔离面向本人的操作确认。
+	// 同一绑定期间保持稳定，重新绑定后变化。不得包含绑定记录原文、凭据或学生信息。
+	// 不参与共享统计分组。兼容未提供该字段的调用方，空值仅表示未区分绑定代次。
+	ConfirmationScope string `protobuf:"bytes,5,opt,name=confirmation_scope,json=confirmationScope,proto3" json:"confirmation_scope,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *RankingSubject) Reset() {
@@ -87,6 +91,13 @@ func (x *RankingSubject) GetStudentNo() string {
 func (x *RankingSubject) GetRequesterScope() string {
 	if x != nil {
 		return x.RequesterScope
+	}
+	return ""
+}
+
+func (x *RankingSubject) GetConfirmationScope() string {
+	if x != nil {
+		return x.ConfirmationScope
 	}
 	return ""
 }
@@ -6350,13 +6361,14 @@ var File_academic_ranking_v1_ranking_proto protoreflect.FileDescriptor
 
 const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\n" +
-	"!academic/ranking/v1/ranking.proto\x12\x13academic.ranking.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9d\x01\n" +
+	"!academic/ranking/v1/ranking.proto\x12\x13academic.ranking.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xcc\x01\n" +
 	"\x0eRankingSubject\x12\x1a\n" +
 	"\bprovider\x18\x01 \x01(\tR\bprovider\x12'\n" +
 	"\x0feducation_level\x18\x02 \x01(\tR\x0eeducationLevel\x12\x1d\n" +
 	"\n" +
 	"student_no\x18\x03 \x01(\tR\tstudentNo\x12'\n" +
-	"\x0frequester_scope\x18\x04 \x01(\tR\x0erequesterScope\"\xaa\x02\n" +
+	"\x0frequester_scope\x18\x04 \x01(\tR\x0erequesterScope\x12-\n" +
+	"\x12confirmation_scope\x18\x05 \x01(\tR\x11confirmationScope\"\xaa\x02\n" +
 	"\x15ActualMajorValidation\x12*\n" +
 	"\x11min_major_courses\x18\x01 \x01(\rR\x0fminMajorCourses\x120\n" +
 	"\x14class_coverage_ratio\x18\x02 \x01(\tR\x12classCoverageRatio\x12'\n" +

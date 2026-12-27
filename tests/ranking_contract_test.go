@@ -17,6 +17,57 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
+func TestRankingSubjectConfirmationScopeIsAnIndependentOptionalField(t *testing.T) {
+	current := &pb.RankingSubject{
+		Provider: "university", EducationLevel: "undergraduate", StudentNo: "example",
+		RequesterScope: "account", ConfirmationScope: "binding-generation",
+	}
+	file := protodesc.ToFileDescriptorProto(current.ProtoReflect().Descriptor().ParentFile())
+	for _, message := range file.MessageType {
+		if message.GetName() == "RankingSubject" {
+			message.Field = message.Field[:4]
+		}
+	}
+	legacyFile, err := protodesc.NewFile(file, protoregistry.GlobalFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wire, err := proto.Marshal(current)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := dynamicpb.NewMessage(legacyFile.Messages().ByName("RankingSubject"))
+	if err := proto.Unmarshal(wire, legacy); err != nil {
+		t.Fatal(err)
+	}
+	for i, expected := range []string{"university", "undergraduate", "example", "account"} {
+		field := legacy.Descriptor().Fields().ByNumber(protoreflect.FieldNumber(i + 1))
+		if field == nil || legacy.Get(field).String() != expected {
+			t.Fatalf("旧调用方的字段 %d 被改变", i+1)
+		}
+	}
+	for _, relay := range []bool{true, false} {
+		if !relay {
+			legacy.SetUnknown(nil)
+		}
+		relayed, err := proto.Marshal(legacy)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var restored pb.RankingSubject
+		if err := proto.Unmarshal(relayed, &restored); err != nil {
+			t.Fatal(err)
+		}
+		expected := proto.Clone(current).(*pb.RankingSubject)
+		if !relay {
+			expected.ConfirmationScope = ""
+		}
+		if !proto.Equal(&restored, expected) {
+			t.Fatalf("排名主体在跨版本转发时变化，保留未知字段=%t", relay)
+		}
+	}
+}
+
 func TestActualMajorCategoryPolicySurvivesOldClientRelay(t *testing.T) {
 	policy := &pb.ActualMajorValidation{
 		MinMajorCourses:       1,

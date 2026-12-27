@@ -8,6 +8,7 @@ Campus 教务服务的公共 gRPC 契约，供后端和私有 Academic 服务共
 
 - `provider/v1`：教务查询与绑定验证。
 - `analytics/v1`：分析数据查询。
+- `ranking/v1` 提供排名选项、规则试算、正式计算和实际修读班级选择。V2 使用独立的选项、预览与计算方法，清除班级选择仍使用 `SaveActualMajor`。
 - `credentials/v1`：凭据生命周期、元数据及受控取用，平台身份与访问授权。
 - `execution/v1`：Backend 任务准入与观察登记，Provider 单次查询及执行隔离。
 - `archive/v1`：Analytics 已持久化的归档观察回执。

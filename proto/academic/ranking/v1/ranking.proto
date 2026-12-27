@@ -36,6 +36,10 @@ message RankingSubject {
   string education_level = 2;
   string student_no = 3;
   string requester_scope = 4;
+  // 由可信调用方派生的本次身份绑定范围，只用于隔离面向本人的操作确认。
+  // 同一绑定期间保持稳定，重新绑定后变化。不得包含绑定记录原文、凭据或学生信息。
+  // 不参与共享统计分组。兼容未提供该字段的调用方，空值仅表示未区分绑定代次。
+  string confirmation_scope = 5;
 }
 
 message ActualMajorValidation {
