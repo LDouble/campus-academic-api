@@ -17,6 +17,7 @@ service AcademicRankingService {
   rpc ComputeRanking(ComputeRankingRequest) returns (ComputeRankingResponse);
   rpc GetActualMajor(GetActualMajorRequest) returns (GetActualMajorResponse);
   rpc ListActualMajorCandidates(ListActualMajorCandidatesRequest) returns (ListActualMajorCandidatesResponse);
+  // SaveActualMajor 保留原入口用于清除选择。新客户端选择目标时调用 ConfirmActualMajor。
   rpc SaveActualMajor(SaveActualMajorRequest) returns (SaveActualMajorResponse);
   rpc RebuildProjection(RebuildProjectionRequest) returns (RebuildProjectionResponse);
   // GetRankingOptionsV2 返回 v2 规则默认值、可见课程范围与参考统计能力。
@@ -25,6 +26,8 @@ service AcademicRankingService {
   rpc PreviewRuleMatches(PreviewRuleMatchesRequest) returns (PreviewRuleMatchesResponse);
   // ComputeRankingV2 按已确认的 v2 规则实时计算本人排名。
   rpc ComputeRankingV2(ComputeRankingV2Request) returns (ComputeRankingV2Response);
+  // ConfirmActualMajor 只提交已确认的非空目标。旧服务不支持此方法时禁止降级为未确认的写入。
+  rpc ConfirmActualMajor(ConfirmActualMajorRequest) returns (ConfirmActualMajorResponse);
 }
 
 // RankingSubject 由可信平台填入，客户端不得指定其他人的学号。
@@ -344,17 +347,31 @@ message ListActualMajorCandidatesRequest {
 }
 message ListActualMajorCandidatesResponse {
   repeated ActualMajorCandidate candidates = 1;
+  // 绑定本人、来源学籍组、有效选择策略及候选内容。选择目标时须原样回传。
+  string candidates_version = 2;
 }
 message SaveActualMajorRequest {
   RankingSubject subject = 1;
   RankingPolicy policy = 2;
   // 空字符串表示清除选择并恢复同学籍。
   string target_group_key = 3;
+  // 已有选择的修订号。首次选择为零，与候选列表版本独立校验。
   optional uint64 expected_revision = 4;
+  // 非空目标必须来自本人确认的候选列表。清除选择不依赖候选列表。
+  string confirmed_candidates_version = 5;
 }
 message SaveActualMajorResponse {
   ActualMajorSelection selection = 1;
 }
+
+// ConfirmActualMajorRequest 复用选择命令。独立方法确保旧服务不会忽略版本字段后直接落库。
+message ConfirmActualMajorRequest {
+  SaveActualMajorRequest change = 1;
+}
+message ConfirmActualMajorResponse {
+  ActualMajorSelection selection = 1;
+}
+
 message RebuildProjectionRequest {
   // request_id 由已鉴权的管理入口生成，用于合并重复请求。
   string request_id = 1;

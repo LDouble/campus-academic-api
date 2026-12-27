@@ -66,6 +66,23 @@ func TestRankingOptionsExtensionsSurviveOldClientRelay(t *testing.T) {
 		legacySize int
 	}{
 		{
+			name: "candidate-view",
+			message: &pb.ListActualMajorCandidatesResponse{
+				Candidates:        []*pb.ActualMajorCandidate{{GroupKey: "class", Eligible: true}},
+				CandidatesVersion: strings.Repeat("a", 64),
+			},
+			legacySize: 1,
+		},
+		{
+			name: "confirmed-choice",
+			message: &pb.SaveActualMajorRequest{
+				TargetGroupKey:             "class",
+				ExpectedRevision:           proto.Uint64(0),
+				ConfirmedCandidatesVersion: strings.Repeat("a", 64),
+			},
+			legacySize: 4,
+		},
+		{
 			name: "request",
 			message: &pb.GetRankingOptionsRequest{
 				Period:         &pb.PeriodSelection{Mode: "terms"},
@@ -435,7 +452,7 @@ func TestRankingV2ResponseFieldCompleteness(t *testing.T) {
 	}
 }
 
-// TestAcademicRankingServiceRPCInventory 确认排名服务恰好包含原 8 个 v1 RPC 与 3 个 v2 RPC。
+// TestAcademicRankingServiceRPCInventory 约束原有方法和新增候选确认入口的顺序及消息类型。
 func TestAcademicRankingServiceRPCInventory(t *testing.T) {
 	service := pb.File_academic_ranking_v1_ranking_proto.Services().ByName("AcademicRankingService")
 	if service == nil {
@@ -457,6 +474,7 @@ func TestAcademicRankingServiceRPCInventory(t *testing.T) {
 		{"GetRankingOptionsV2", "GetRankingOptionsV2Request", "GetRankingOptionsV2Response"},
 		{"PreviewRuleMatches", "PreviewRuleMatchesRequest", "PreviewRuleMatchesResponse"},
 		{"ComputeRankingV2", "ComputeRankingV2Request", "ComputeRankingV2Response"},
+		{"ConfirmActualMajor", "ConfirmActualMajorRequest", "ConfirmActualMajorResponse"},
 	}
 	methods := service.Methods()
 	if methods.Len() != len(want) {
