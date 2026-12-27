@@ -603,6 +603,9 @@ func TestCourseExplanationV2ReferenceUsageRoundTrip(t *testing.T) {
 		"attempt_evidence":     22,
 		"mapping_reference":    23,
 		"difficulty_reference": 24,
+
+		"aggregation_group_id": 25,
+		"study_term_code":      26,
 	})
 	assertExactFields(t, original.GetMappingReference(), map[string]protoreflect.FieldNumber{
 		"scope_used":      1,
@@ -668,6 +671,7 @@ func TestReferenceSnapshotVersionRoundTripAndCompatibility(t *testing.T) {
 		"canonical_rule_hash":        3,
 		"school_statistics_batch_id": 4,
 		"reference_snapshot_version": 5,
+		"operator_revision":          6,
 	})
 	assertExactFields(t, options, map[string]protoreflect.FieldNumber{
 		"population":                  1,

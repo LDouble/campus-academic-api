@@ -76,6 +76,11 @@ message PeriodSelection {
   string mode = 1;
   repeated string term_codes = 2;
   repeated string academic_years = 3;
+  // deferred_attribution 仅供 V2 本科使用。缺省按原修读期，recorded_term 按正式缓考记录期。
+  // next_exam_term 将已关联原修读的正式缓考计入下一考试期，孤立正式记录保留记录期。
+  // spring_to_autumn 仅把原修读期（缺失时用正式记录期）在春季的缓考计入下一学年秋季。
+  // 只调整统计归属，不改写原始修读、考试顺序或课程类型依据。
+  string deferred_attribution = 4;
 }
 
 message AttemptRules {
@@ -371,10 +376,12 @@ message MatchCondition {
 
 // CourseMatcher 用包含与排除条件筛选课程。
 message CourseMatcher {
-  // match_any 中任一条件命中即视为匹配。
+  // match_any 非空时至少命中一条。match_any 和 match_all 不得同时为空。
   repeated MatchCondition match_any = 1;
   // exclude_any 中任一条件命中即排除该课程。
   repeated MatchCondition exclude_any = 2;
+  // match_all 中每一条条件都须命中，单条条件内的候选值仍取并集。
+  repeated MatchCondition match_all = 3;
 }
 
 // CourseGroupRule 定义一门课程如何归入计分分组。
@@ -393,17 +400,20 @@ message CourseGroupPolicy {
   string group_id = 1;
   // enabled 表示该分组是否参与计分。
   bool enabled = 2;
-  // selection 为 all、highest 或 earliest。
+  // selection 为 all、highest、earliest 或 fewest_highest。
+  // fewest_highest 要求 credit_limit 和 whole，不设 max_courses。先以最少整门达到学分上限，
+  // 再按分数降序、课程键升序逐门优先选入仍可满足目标的课程。总学分不足时全取。
   string selection = 3;
   // credit_limit 为该分组可计入的学分上限，未设置表示不限制。
   optional string credit_limit = 4;
-  // boundary 为 partial 或 whole。按 selection 顺序遍历分组内有效课程并受 credit_limit 约束时：
+  // boundary 为 partial、whole 或 skip。按 selection 顺序遍历分组内有效课程并受 credit_limit 约束时：
   // partial：剩余额度大于 0 且当前课程学分超过剩余额度时，仅计入剩余学分并立即停止，
   // 后续课程不再进入（例如上限 3、课程顺序 2/2/1 学分，实际计入 2+1=3，第三门不进入）。
   // whole：剩余额度大于 0 且当前课程学分超过剩余额度时，整门计入该课程并立即停止，
   // 不跳过该课去回填后续小课（例如上限 3、课程顺序 2/2/1 学分，实际计入 2+2=4，第三门不进入）。
-  // 两种边界下，该门触发停止的课程均计入 1 门课程数（参与 min_courses/max_courses 统计），
-  // 且各门课程实际计入的 counted_credit 同时作为加权平均与 counted_credit_bonus 奖励学分的依据。
+  // skip：严格整门，跳过超出剩余额度的课程，继续尝试后续课程。只与 all 或 highest 及学分上限组合，
+  // highest 同分时按课程键升序。跳过的课程不占门数。部分或整门计入均算 1 门。
+  // 各门课程实际计入的 counted_credit 同时作为加权平均与 counted_credit_bonus 奖励学分的依据。
   string boundary = 5;
   // max_courses 为该分组最多计入的课程数，未设置表示不限制。
   optional uint32 max_courses = 6;
@@ -417,6 +427,11 @@ message CourseGroupPolicy {
   bool difficulty_exempt = 10;
   // bonus_eligible 表示该分组课程是否计入加分项；未设置时默认为 true。
   optional bool bonus_eligible = 11;
+  // aggregate_into 将本组选中的课程并入指定启用组，再按合并后的计分单位求均分。
+  // 仅允许一层。取课、最低门数、难度豁免和奖励开关仍按原组。权重、系数、贡献上限只设在目标组。
+  string aggregate_into = 12;
+  // coefficient 仅用于 group_coefficient_sum。组均分直接乘此非负十进制系数，不除以百分数或系数和。
+  optional string coefficient = 13;
 }
 
 // CourseGroupOverride 将指定课程强制归入某个分组。
@@ -484,6 +499,8 @@ message DifficultyModifierConfig {
   optional string max_factor = 4;
   // average_source 为计算难度系数所用的参考均分来源。
   ReferenceSpec average_source = 5;
+  // missing_reference 指定所有回退均未提供正均分时的处理。缺省系数为 1，ineligible 表示不参评。
+  string missing_reference = 6;
 }
 
 // BonusTerm 描述一项计入总分的加分规则。
@@ -492,7 +509,8 @@ message BonusTerm {
   string term_id = 1;
   // label 为加分项展示名称。
   string label = 2;
-  // kind 当前支持 counted_credit_bonus。
+  // kind 为 counted_credit_bonus（实计学分）、passed_credit_bonus（采用分达及格线的实计学分）
+  // 或 eligible_credit_bonus（通过筛选且有有效采用分、应用门数和学分上限前的学分）。每种至多一条。
   string kind = 3;
   // rate 为加分比率。
   string rate = 4;
@@ -516,6 +534,27 @@ message AttemptRulesV2 {
   optional string pass_line_score = 6;
 }
 
+// CreditRequirementV2 限定个人参评所需的有效课程。只检查最终计入的课程，不推定学籍资格或缺考原因。
+message CreditRequirementV2 {
+  // kind 为 min_counted_credit、min_passed_credit 或 all_passed，及格根据采用分和规则及格线判定。
+  string kind = 1;
+  // minimum_credit 为前两种条件所需的正十进制学分下限。all_passed 不填。
+  optional string minimum_credit = 2;
+  // group_ids 限定合并前的取课组，空列表表示全部。
+  repeated string group_ids = 3;
+  // term_codes 非空时逐个学期独立检查，须为统计期内的具体学期。空列表表示整个统计期合并检查。
+  repeated string term_codes = 4;
+}
+
+// RankingTieBreakerV2 是总分同分后的次级排序条件，均按从高到低排列。
+message RankingTieBreakerV2 {
+  // kind 为 base_score、group_average 或 counted_credit。分数按各自精确值独立四舍五入到分，
+  // 学分不舍入。没有该组时排在有该组的零分之后。所有条件相同则保留并列。
+  string kind = 1;
+  // group_id 仅 group_average 要求填写，指向合并后的计分组。
+  string group_id = 2;
+}
+
 // RankingRuleSetV2 为排名 v2 的完整可计算规则集。
 message RankingRuleSetV2 {
   // schema_version 固定为 2。
@@ -536,15 +575,21 @@ message RankingRuleSetV2 {
   AttemptRulesV2 attempts = 8;
   // score_mappings 为原始成绩到可计算分值的映射规则。
   repeated ScoreMappingRule score_mappings = 9;
-  // base_aggregator 为 credit_weighted、equal_weighted 或 group_weighted。
+  // base_aggregator 为 credit_weighted、equal_weighted、group_weighted 或 group_coefficient_sum。
   string base_aggregator = 10;
-  // within_group_aggregator 仅在 group_weighted 时生效，取值为
+  // within_group_aggregator 仅在 group_weighted 或 group_coefficient_sum 时生效，取值为
   // credit_weighted 或 equal_weighted。
   string within_group_aggregator = 11;
   // difficulty 为难度修正配置。
   DifficultyModifierConfig difficulty = 12;
   // bonus_terms 为计入总分的加分项。
   repeated BonusTerm bonus_terms = 13;
+  // unmatched_course_action 缺省按原类型处理。exclude 只计入命中显式分组或覆盖的课程。
+  string unmatched_course_action = 14;
+  // credit_requirements 最多 30 项，须全部满足。各项最多指定 30 个分组和 30 个学期。
+  repeated CreditRequirementV2 credit_requirements = 15;
+  // tie_breakers 最多 8 项，依次在总分相同时使用。缺省只按总分排名。
+  repeated RankingTieBreakerV2 tie_breakers = 16;
 }
 
 // RankingPolicyV2 在 v1 政策之上补充 v2 能力开关与参考统计约束。
@@ -583,6 +628,9 @@ message RankingVersionsV2 {
   // （含可达回退链）的快照版本。纯同组动态依赖绑定同组固定参照视图；纯全校动态依赖绑定全校统计快照；
   // 同组与全校混合依赖共同绑定两者；无动态跨学生依赖时为空串。
   string reference_snapshot_version = 5;
+  // operator_revision 为服务端已实现的 V2 算子修订号。0 表示基础能力。使用扩展算子时
+  // 须核验此字段至少为 1，避免旧服务忽略新增的规则字段后返回不同口径的结果。
+  uint32 operator_revision = 6;
 }
 
 // FormulaOperand 为公式步骤中的一个操作数。
@@ -651,6 +699,8 @@ message GroupScoreSummary {
   string contribution = 7;
   // rounding_delta 为该分组因舍入产生的差值。
   string rounding_delta = 8;
+  // coefficient 仅在 group_coefficient_sum 下返回，届时百分比 weight 为空。
+  string coefficient = 9;
 }
 
 // ReferenceUsage 描述一次参考分解析的实际命中来源，不含被拒绝层的统计值或人数。
@@ -716,6 +766,10 @@ message CourseExplanationV2 {
   ReferenceUsage mapping_reference = 23;
   // difficulty_reference 为难度修正实际使用的参考分依据；未应用难度修正参考时为空。
   ReferenceUsage difficulty_reference = 24;
+  // aggregation_group_id 只在选中课并入另一计分组时返回目标标识，matched_group_id 保留取课组。
+  string aggregation_group_id = 25;
+  // study_term_code 仅在缓考改变统计期时返回原修读期，term_code 为计分归属期。
+  string study_term_code = 26;
 }
 
 // RankingPresetCourseScopeV2 仅供可信平台批量检查某个预设依赖的显式课程键。
@@ -826,6 +880,9 @@ message PreviewCourseMatch {
   string group_basis = 10;
   // mapping_rule_id 为命中的成绩映射规则。
   string mapping_rule_id = 11;
+  // aggregation_group_id 和 study_term_code 与 CourseExplanationV2 口径相同。
+  string aggregation_group_id = 12;
+  string study_term_code = 13;
 }
 
 // PreviewRuleMatchesRequest 请求预览规则匹配与本人试算解释。
