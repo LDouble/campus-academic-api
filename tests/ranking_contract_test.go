@@ -711,6 +711,27 @@ func TestCourseExplanationV2ReferenceUsageRoundTrip(t *testing.T) {
 	}
 }
 
+// TestRankingV2PopulationAndOwnYears 约束选择失效与本人学年证据的独立性，旧调用方仍按原字段读取。
+func TestRankingV2PopulationAndOwnYears(t *testing.T) {
+	population := &pb.PopulationSummary{Kind: "actual_major", Label: "当前班级", GroupKey: "current", Candidates: 1}
+	assertExactFields(t, population, map[string]protoreflect.FieldNumber{
+		"kind": 1, "label": 2, "group_key": 3, "candidates": 4, "selection_status": 5,
+	})
+	for _, choice := range []string{"", "applied", "not_selected", "source_changed", "target_unavailable", "ineligible"} {
+		population.SelectionStatus = choice
+		got := protoRoundTrip(t, &pb.GetRankingOptionsV2Response{
+			Population:             population,
+			AvailableAcademicYears: []string{"2024-2025", "2025-2026"},
+			OwnAcademicYears:       []string{"2025-2026"},
+			Terms:                  []*pb.TermOption{{AcademicYear: "2025-2026", TermCode: "2025-2026-1"}},
+		})
+		if !proto.Equal(got.GetPopulation(), population) || len(got.GetOwnAcademicYears()) != 1 ||
+			got.GetOwnAcademicYears()[0] != "2025-2026" || len(got.GetTerms()) != 1 || got.GetTerms()[0].GetOwnHasGrades() {
+			t.Fatalf("本人学年证据不能改变具体学期或比较范围 %+v", got)
+		}
+	}
+}
+
 // TestReferenceSnapshotVersionRoundTripAndCompatibility 验证参照快照版本字段往返读写，以及新旧二进制互操作。
 func TestReferenceSnapshotVersionRoundTripAndCompatibility(t *testing.T) {
 	versions := &pb.RankingVersionsV2{
@@ -763,6 +784,7 @@ func TestReferenceSnapshotVersionRoundTripAndCompatibility(t *testing.T) {
 		"reference_snapshot_version":  15,
 		"available_course_preset_ids": 16,
 		"available_academic_years":    17,
+		"own_academic_years":          18,
 	})
 	assertExactFields(t, compute, map[string]protoreflect.FieldNumber{
 		"subject":                              1,
@@ -848,6 +870,9 @@ func TestReferenceSnapshotVersionRoundTripAndCompatibility(t *testing.T) {
 			currentChecks: func(t *testing.T, restored proto.Message) {
 				t.Helper()
 				got := restored.(*pb.GetRankingOptionsV2Response)
+				if len(got.GetOwnAcademicYears()) != 0 || got.GetPopulation().GetSelectionStatus() != "" {
+					t.Fatal("不能替旧服务推断本人学年或选择生效状态")
+				}
 				if got.GetVisibleCoursesVersion() != "courses-1" || got.GetSchoolStatisticsBatchId() != "batch-1" {
 					t.Fatalf("旧二进制反序列化后 GetRankingOptionsV2Response 旧字段丢失: %+v", got)
 				}

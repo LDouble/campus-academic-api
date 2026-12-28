@@ -1025,13 +1025,18 @@ func (x *RankingVersions) GetViewVersion() string {
 }
 
 type PopulationSummary struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
-	Label         string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
-	GroupKey      string                 `protobuf:"bytes,3,opt,name=group_key,json=groupKey,proto3" json:"group_key,omitempty"`
-	Candidates    uint32                 `protobuf:"varint,4,opt,name=candidates,proto3" json:"candidates,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Kind       string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Label      string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	GroupKey   string                 `protobuf:"bytes,3,opt,name=group_key,json=groupKey,proto3" json:"group_key,omitempty"`
+	Candidates uint32                 `protobuf:"varint,4,opt,name=candidates,proto3" json:"candidates,omitempty"`
+	// V2 请求 actual_major 时说明本人保存的选择是否实际参与本次比较。
+	// applied 使用已选班级，not_selected 未选择，source_changed 学籍已变化，
+	// target_unavailable 目标已不可用，ineligible 当前不符合条件。后三种均回退到学籍。
+	// 空值代表未提供或不适用。label 和 group_key 始终指向实际生效的人群。
+	SelectionStatus string `protobuf:"bytes,5,opt,name=selection_status,json=selectionStatus,proto3" json:"selection_status,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *PopulationSummary) Reset() {
@@ -1090,6 +1095,13 @@ func (x *PopulationSummary) GetCandidates() uint32 {
 		return x.Candidates
 	}
 	return 0
+}
+
+func (x *PopulationSummary) GetSelectionStatus() string {
+	if x != nil {
+		return x.SelectionStatus
+	}
+	return ""
 }
 
 type StudentProfile struct {
@@ -4445,7 +4457,7 @@ type RankingVersionsV2 struct {
 	// operator_revision 为服务端已实现的 V2 算子修订号。0 表示基础能力。使用扩展算子时
 	// 须核验此字段至少为 1。使用 eligibility_only 要求至少为 2。修订号高的版本兼容此前能力。
 	OperatorRevision uint32 `protobuf:"varint,6,opt,name=operator_revision,json=operatorRevision,proto3" json:"operator_revision,omitempty"`
-	// 同一主体、绑定代次和比较人群的确认摘要。选项、有效试算、正式回执可相互比对。
+	// 同一主体、绑定代次、比较人群及实际修读选择生效状态的确认摘要。选项、有效试算、正式回执可相互比对。
 	// 不包含名次、人数或成绩，不用于授权。静态诊断尚未组人时为空。
 	ConfirmationContextVersion string `protobuf:"bytes,7,opt,name=confirmation_context_version,json=confirmationContextVersion,proto3" json:"confirmation_context_version,omitempty"`
 	unknownFields              protoimpl.UnknownFields
@@ -5487,8 +5499,12 @@ type GetRankingOptionsV2Response struct {
 	// 可见修读所在的连续学年，按学年去重并升序排列。包括只知道学年、没有具体学期的记录。
 	// 不因此向 terms 增加未知学期。旧服务未提供时，客户端可用具体学期中出现的学年。
 	AvailableAcademicYears []string `protobuf:"bytes,17,rep,name=available_academic_years,json=availableAcademicYears,proto3" json:"available_academic_years,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// 本人有可选修读的学年，按升序去重，是 available_academic_years 的子集。
+	// 包括只有学年而不知具体学期的修读，不表示本人有任一特定学期的成绩。
+	// 旧服务也可能返回空列表，不能仅凭空列表判断本人无成绩。
+	OwnAcademicYears []string `protobuf:"bytes,18,rep,name=own_academic_years,json=ownAcademicYears,proto3" json:"own_academic_years,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *GetRankingOptionsV2Response) Reset() {
@@ -5636,6 +5652,13 @@ func (x *GetRankingOptionsV2Response) GetAvailableCoursePresetIds() []string {
 func (x *GetRankingOptionsV2Response) GetAvailableAcademicYears() []string {
 	if x != nil {
 		return x.AvailableAcademicYears
+	}
+	return nil
+}
+
+func (x *GetRankingOptionsV2Response) GetOwnAcademicYears() []string {
+	if x != nil {
+		return x.OwnAcademicYears
 	}
 	return nil
 }
@@ -6474,14 +6497,15 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\x0fmapping_version\x18\x02 \x01(\tR\x0emappingVersion\x12%\n" +
 	"\x0econfig_version\x18\x03 \x01(\tR\rconfigVersion\x123\n" +
 	"\x15projection_generation\x18\x04 \x01(\tR\x14projectionGeneration\x12!\n" +
-	"\fview_version\x18\x05 \x01(\tR\vviewVersion\"z\n" +
+	"\fview_version\x18\x05 \x01(\tR\vviewVersion\"\xa5\x01\n" +
 	"\x11PopulationSummary\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x1b\n" +
 	"\tgroup_key\x18\x03 \x01(\tR\bgroupKey\x12\x1e\n" +
 	"\n" +
 	"candidates\x18\x04 \x01(\rR\n" +
-	"candidates\"\x82\x02\n" +
+	"candidates\x12)\n" +
+	"\x10selection_status\x18\x05 \x01(\tR\x0fselectionStatus\"\x82\x02\n" +
 	"\x0eStudentProfile\x12\x1c\n" +
 	"\tavailable\x18\x01 \x01(\bR\tavailable\x12\x18\n" +
 	"\acollege\x18\x02 \x01(\tR\acollege\x12\x14\n" +
@@ -6897,7 +6921,7 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\vauto_latest\x18\x05 \x01(\bR\n" +
 	"autoLatest\x12'\n" +
 	"\x0finclude_courses\x18\x06 \x01(\bR\x0eincludeCourses\x12a\n" +
-	"\x14preset_course_scopes\x18\a \x03(\v2/.academic.ranking.v1.RankingPresetCourseScopeV2R\x12presetCourseScopes\"\xca\b\n" +
+	"\x14preset_course_scopes\x18\a \x03(\v2/.academic.ranking.v1.RankingPresetCourseScopeV2R\x12presetCourseScopes\"\xf8\b\n" +
 	"\x1bGetRankingOptionsV2Response\x12F\n" +
 	"\n" +
 	"population\x18\x01 \x01(\v2&.academic.ranking.v1.PopulationSummaryR\n" +
@@ -6918,7 +6942,8 @@ const file_academic_ranking_v1_ranking_proto_rawDesc = "" +
 	"\x1aschool_statistics_batch_id\x18\x0e \x01(\tR\x17schoolStatisticsBatchId\x12<\n" +
 	"\x1areference_snapshot_version\x18\x0f \x01(\tR\x18referenceSnapshotVersion\x12=\n" +
 	"\x1bavailable_course_preset_ids\x18\x10 \x03(\tR\x18availableCoursePresetIds\x128\n" +
-	"\x18available_academic_years\x18\x11 \x03(\tR\x16availableAcademicYears\"p\n" +
+	"\x18available_academic_years\x18\x11 \x03(\tR\x16availableAcademicYears\x12,\n" +
+	"\x12own_academic_years\x18\x12 \x03(\tR\x10ownAcademicYears\"p\n" +
 	"\x0eRuleDiagnostic\x12\x1a\n" +
 	"\bseverity\x18\x01 \x01(\tR\bseverity\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x14\n" +
